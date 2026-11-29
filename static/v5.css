@@ -202,6 +202,9 @@ body {
   text-align: center;
 }
 .fg-label b { font-weight: 500; color: var(--text); }
+/* The photo the keyboard is on: a thin ring in the text colour, clear of the photo itself. */
+.fg-cell img:focus { outline: none; }
+.fg-cell img:focus-visible { outline: 1px solid var(--text); outline-offset: 4px; }
 .fg-label:hover b { color: var(--fg); }
 /* The week's writing, open right in the grid — phone only; see the min-width block below. */
 .fg-text {

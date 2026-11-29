@@ -582,6 +582,21 @@
       }
     }
 
+    // The keyboard goes back where it came from rather than to the top of the page: to whatever opened the
+    // week (a week number, its writing, a photo), or, if the arrows have moved on to another week since, to
+    // the photo flying home or else that week's number. Only if the focus was in the week, so a click
+    // elsewhere is never overridden. Without scrolling: the grid has already been placed for the flight.
+    // The thumbnail is hidden while the flying copy lands on it, and a hidden element cannot hold focus, so
+    // when the focus is going to it, it moves there once the photo has landed.
+    var closingKey = currentPostKey, active = document.activeElement, back = null;
+    if (closingKey && (postView.contains(active) || active === document.body || !active)) {
+      back = opener && opener.isConnected && opener.offsetParent && opener.dataset.k === closingKey ? opener
+        : ret ? ret.thumb : document.querySelector('.fg-label[data-k="' + closingKey + '"]');
+    }
+    opener = null;
+    var refocus = function () { if (back && back.offsetParent) back.focus({ preventScroll: true }); };
+    if (!ret || back !== ret.thumb) refocus();
+
     currentKey = '';
     openedFromGrid = false;
     currentPost = null;
@@ -597,6 +612,7 @@
       ret.thumb.style.visibility = 'hidden';    // the copy lands in its place
       flyBetween(ret.from, ret.to, ret.src, ret.imgEl, function () {
         ret.thumb.style.visibility = '';
+        if (back === ret.thumb) refocus();
       }, true);   // pinned to the page, so it stays on its thumbnail whatever the scroll does
     } else {
       postScrim.classList.add('leaving');   // fade the blur out rather than snap it off
@@ -628,7 +644,15 @@
   }
   window.addEventListener('hashchange', route);
 
+  // Where the week was opened from, so closing it can put the keyboard back there (see closePostView)
+  var opener = null;
+  function noteOpener() {
+    var a = document.activeElement;
+    opener = a && archive.contains(a) ? a : null;
+  }
+
   function openFrom(img) {
+    noteOpener();
     pendingFly = flyStart(img);
     openedFromGrid = true;
     location.hash = img.dataset.k.replace('-', '-w') + '-i' + img.dataset.n;
@@ -637,6 +661,7 @@
 
   // The week number opens the week from the top, where its writing is
   function openWeek(key) {
+    noteOpener();
     pendingFly = null;
     openedFromGrid = true;
     location.hash = key.replace('-', '-w');
@@ -662,6 +687,48 @@
     if (!img) return;
     e.preventDefault();
     openFrom(img);
+  });
+
+  // ---------- the keyboard in the grid ----------
+  // Tab goes week to week (each week number is one stop). The arrow keys move between photos: from a week
+  // number, right or down steps onto its first photo; left and right go photo by photo, on into the next or
+  // previous week; up and down go to the photo above or below on screen, so they follow whichever layout
+  // is showing (12 across, or 3). Enter or Space opens the photo, with the same flight as a click.
+  function shownThumbs() {
+    return [].filter.call(document.querySelectorAll('.fg-cell img'), function (i) { return i.offsetParent; });
+  }
+  function photoAbove(img, down) {
+    var r = img.parentNode.getBoundingClientRect(), cx = r.left + r.width / 2, rowTop = null, best = null, bestD = Infinity;
+    shownThumbs().forEach(function (i) {
+      var c = i.parentNode.getBoundingClientRect();
+      if (down ? c.top < r.bottom - 1 : c.bottom > r.top + 1) return;
+      if (rowTop === null || (down ? c.top < rowTop - 2 : c.top > rowTop + 2)) { rowTop = c.top; best = null; bestD = Infinity; }
+      if (Math.abs(c.top - rowTop) > 2) return;
+      var d = Math.abs(c.left + c.width / 2 - cx);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    return best;
+  }
+  archive.addEventListener('keydown', function (e) {
+    var k = e.key, t = e.target;
+    var img = t.matches && t.matches('.fg-cell img') ? t : null;
+    if (img && (k === 'Enter' || k === ' ')) { e.preventDefault(); openFrom(img); return; }
+    if (k !== 'ArrowLeft' && k !== 'ArrowRight' && k !== 'ArrowUp' && k !== 'ArrowDown') return;
+    var next = null;
+    if (t.classList && t.classList.contains('fg-label')) {
+      if (k === 'ArrowRight' || k === 'ArrowDown') next = t.closest('.fg-week').querySelector('.fg-cell img');
+    } else if (img) {
+      if (k === 'ArrowLeft' || k === 'ArrowRight') {
+        var all = shownThumbs();
+        next = all[all.indexOf(img) + (k === 'ArrowRight' ? 1 : -1)] || null;
+      } else {
+        next = photoAbove(img, k === 'ArrowDown');
+      }
+    } else return;
+    e.preventDefault();   // the page does not scroll by itself under the arrows while you are in the grid
+    if (!next) return;
+    next.focus({ preventScroll: true });
+    next.parentNode.scrollIntoView({ block: 'nearest' });
   });
 
   // The blurb is reachable by keyboard too (role="button" tabindex="0"); Enter/Space open it the same way.

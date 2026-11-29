@@ -281,6 +281,30 @@ with sync_playwright() as pw:
     check("the oldest week has no <", pg.evaluate(ST)["prev"] == "hidden" and pg.evaluate(ST)["next"] == "visible")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(1400)
 
+    # ---------------- the keyboard in the grid ----------------
+    kb = br.new_page(viewport={"width": 1440, "height": 900})
+    kb.goto(B + "/v5/", wait_until="load"); kb.wait_for_timeout(800)
+    AT = """() => { const a = document.activeElement; return a.dataset && a.dataset.k ? a.dataset.k + (a.dataset.n ? '#' + a.dataset.n : ' label') : (a.id || a.tagName); }"""
+    for _ in range(3): kb.keyboard.press("Tab")
+    check("keyboard: Tab goes week to week, not through every photo", kb.evaluate(AT) == "2024-9 label", kb.evaluate(AT))
+    walk = []
+    for key in ("ArrowRight", "ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"):
+        kb.keyboard.press(key); walk.append(kb.evaluate(AT))
+    check("keyboard: the arrows step onto the photos and move between them, up and down following the rows on screen",
+          walk == ["2024-9#1", "2024-9#2", "2024-8#2", "2024-8#1", "2024-9#1"], walk)
+    kb.keyboard.press("ArrowRight"); kb.keyboard.press("Enter"); kb.wait_for_timeout(1400)
+    check("keyboard: Enter opens the photo you are on", kb.evaluate("() => location.hash") == "#2024-w9-i2")
+    kb.keyboard.press("Escape"); kb.wait_for_timeout(1300)
+    check("keyboard: closing puts you back on that photo, not at the top of the page", kb.evaluate(AT) == "2024-9#2", kb.evaluate(AT))
+    check("keyboard: with a visible ring on it", kb.evaluate("() => document.activeElement.matches(':focus-visible') && getComputedStyle(document.activeElement).outlineStyle === 'solid'"))
+    kb.close()
+    kp = br.new_page(viewport={"width": 390, "height": 844})
+    kp.goto(B + "/v5/", wait_until="load"); kp.wait_for_timeout(800)
+    for _ in range(3): kp.keyboard.press("Tab")
+    for key in ("ArrowRight", "ArrowDown"): kp.keyboard.press(key)
+    check("keyboard, 3 across: down goes to the photo below in the same week", kp.evaluate(AT) == "2024-9#4", kp.evaluate(AT))
+    kp.close()
+
     # ---------------- a two-finger swipe on a trackpad (desktop) ----------------
     pg.locator('.fg-cell img[data-k="2024-5"][data-n="4"]').click(); pg.wait_for_timeout(1500)
     pg.mouse.move(720, 450)
@@ -371,14 +395,16 @@ with sync_playwright() as pw:
     was = pg.evaluate("() => document.documentElement.dataset.theme")
     pg.evaluate("""() => { window.__vt = 0; const vt = document.startViewTransition.bind(document);
       document.startViewTransition = (cb) => { window.__vt++; return vt(cb); }; }""")
+    pg.evaluate("""() => { window.__rays = []; const t0 = performance.now(), ray = document.querySelector('.site-head .ic-ray');
+      const f = () => { window.__rays.push(+parseFloat(getComputedStyle(ray).strokeDashoffset)); if (performance.now() - t0 < 900) requestAnimationFrame(f); };
+      requestAnimationFrame(f); }""")
     pg.locator(".site-head .theme-toggle").click()
-    pg.wait_for_timeout(200)
-    fade = pg.evaluate("""() => ({vt: window.__vt,
-      ray: +parseFloat(getComputedStyle(document.querySelector('.site-head .ic-ray')).strokeDashoffset)})""")
-    mid = fade["ray"]
+    pg.wait_for_timeout(950)
+    fade = pg.evaluate("() => ({vt: window.__vt, rays: window.__rays})")
+    between = [r for r in fade["rays"] if 0.1 < r < 2.3]
+    mid = between[0] if between else -1
     check("the page crossfades to the other theme as one picture, drawn by the browser rather than repainted", fade["vt"] == 1, fade)
-    check("the icon changes over, not in one jump (rays growing out or drawing in)", 0.02 < mid < 2.395, mid)
-    pg.wait_for_timeout(500)
+    check("the icon changes over, not in one jump (rays growing out or drawing in)", len(between) >= 2, fade["rays"][::3])
     # browsers without view transitions fade the colours instead, switched on for the change only
     pg.evaluate("() => { window.__noViewTransition = true; document.querySelector('.site-head .theme-toggle').click(); }")
     pg.wait_for_timeout(100)

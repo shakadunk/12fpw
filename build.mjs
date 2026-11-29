@@ -387,7 +387,7 @@ function v5Page(posts) {
   const week = (p) => `      <div class="fg-week" data-year="${p.year}">
         <button type="button" class="fg-label" data-k="${p.year}-${p.week}" aria-label="Open week ${p.week}, ${p.year}, from the top"><b><span class="fg-wk">Week </span>${p.week}</b> <span class="fg-yr">${p.year}</span></button>
 ${p.text ? `        <div class="fg-text" data-k="${p.year}-${p.week}" role="button" tabindex="0" aria-label="Open week ${p.week}, ${p.year}, from the top">\n${paragraphs(p.text)}\n        </div>\n` : ''}        <ul class="fg-row">
-${p.images.map((im, i) => `          <li class="fg-cell"><img ${gridSrc(p, im)} alt="${esc(`Image ${i + 1}, ${weekLabel(p)} ${p.year}`)}"${dims(im.tw || im.w, im.th || im.h)} loading="lazy" decoding="async" data-k="${p.year}-${p.week}" data-n="${i + 1}"></li>`).join('\n')}
+${p.images.map((im, i) => `          <li class="fg-cell"><img ${gridSrc(p, im)} tabindex="-1" role="button" alt="${esc(`Image ${i + 1}, ${weekLabel(p)} ${p.year}`)}"${dims(im.tw || im.w, im.th || im.h)} loading="lazy" decoding="async" data-k="${p.year}-${p.week}" data-n="${i + 1}"></li>`).join('\n')}
         </ul>
       </div>`;
 
