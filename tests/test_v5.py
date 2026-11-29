@@ -281,6 +281,22 @@ with sync_playwright() as pw:
     check("the oldest week has no <", pg.evaluate(ST)["prev"] == "hidden" and pg.evaluate(ST)["next"] == "visible")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(1400)
 
+    # ---------------- one scrollbar at a time (desktop) ----------------
+    sb = br.new_page(viewport={"width": 1440, "height": 900})
+    sb.goto(B + "/v5/", wait_until="load"); sb.wait_for_timeout(800)
+    SB = """() => ({overflow: getComputedStyle(document.documentElement).overflowY, y: pageYOffset,
+      x: Math.round(document.querySelector('.fg-cell img[data-k="2024-5"][data-n="4"]').parentNode.getBoundingClientRect().left)})"""
+    t = sb.locator('.fg-cell img[data-k="2024-5"][data-n="4"]'); t.scroll_into_view_if_needed(); sb.wait_for_timeout(300)
+    s0 = sb.evaluate(SB); t.click(); sb.wait_for_timeout(1400); s1 = sb.evaluate(SB)
+    check("desktop: with a week open the page underneath stops scrolling, so only the week has a scrollbar",
+          s0["overflow"] == "auto" and s1["overflow"] == "hidden", (s0, s1))
+    check("desktop: without the grid moving under it", s1["x"] == s0["x"] and s1["y"] == s0["y"], (s0, s1))
+    sb.mouse.move(720, 450); sb.mouse.wheel(0, 600); sb.wait_for_timeout(300)
+    check("desktop: scrolling the week does not move the page beneath", sb.evaluate(SB)["y"] == s0["y"])
+    sb.click("#postBack"); sb.wait_for_timeout(1300)
+    check("desktop: and closing gives the page its scrolling back", sb.evaluate(SB)["overflow"] == "auto")
+    sb.close()
+
     # ---------------- the keyboard in the grid ----------------
     kb = br.new_page(viewport={"width": 1440, "height": 900})
     kb.goto(B + "/v5/", wait_until="load"); kb.wait_for_timeout(800)

@@ -26,6 +26,25 @@
   var slimbar = document.getElementById('slimbar');
 
   var mqWide = window.matchMedia('(min-width: 720px)');
+  var mqMouse = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+  // While a week is open the grid stays drawn underneath it (the flight home lands on it), but the page
+  // itself must not keep its own scrollbar beside the week's, or a computer shows two bars on one edge.
+  // So the page stops scrolling for as long as the week is open. Where scrollbars take up room ("always
+  // show" on a Mac, and Windows) the same width is held as padding, so the grid does not shift sideways
+  // under the week. Phones are left alone: their scrollbars only flash while scrolling, and changing the
+  // page's overflow on iOS can move the toolbar.
+  function lockPage() {
+    if (!mqMouse.matches || html.classList.contains('week-open')) return;
+    var bar = window.innerWidth - html.clientWidth;
+    html.classList.add('week-open');
+    if (bar > 0) html.style.paddingRight = bar + 'px';
+  }
+  function unlockPage() {
+    if (!html.classList.contains('week-open')) return;
+    html.classList.remove('week-open');
+    html.style.paddingRight = '';
+  }
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // The thumbnail's flight and the post image use the same file on a given width, so the zoom never
@@ -485,6 +504,7 @@
     postView.classList.remove('leaving');
     postScrim.classList.remove('leaving');
     postView.classList.toggle('instant', !animate);
+    lockPage();
     postView.classList.add('open');
     // The grid stays in view under the week, drawn and ready. Hiding it once the week covered it made Safari
     // let go of its drawn pixels after a few seconds, so the flight home had to redraw the whole grid in its
@@ -560,6 +580,8 @@
       currentKey = ''; openedFromGrid = false; currentPost = null; currentPostKey = '';
       return;
     }
+
+    unlockPage();   // the page scrolls again (and the grid can be moved to meet the flight)
 
     // Back in view before anything flies, so the photo has an archive to land on and the week fades off
     // it rather than off a blank page.
