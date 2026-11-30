@@ -297,6 +297,34 @@ with sync_playwright() as pw:
     check("desktop: and closing gives the page its scrolling back", sb.evaluate(SB)["overflow"] == "auto")
     sb.close()
 
+    # ---------------- the week's own bar: ← ARCHIVE and the theme toggle ----------------
+    for w, h, mob in ((1440, 900, False), (390, 760, True)):
+        wb = br.new_page(viewport={"width": w, "height": h}, is_mobile=mob, has_touch=mob)
+        wb.goto(B + "/v5/", wait_until="load"); wb.wait_for_timeout(800)
+        tag = "desktop" if not mob else "phone"
+        wb.locator('.fg-label[data-k="2024-5"]').click(); wb.wait_for_timeout(1200)
+        WB = """() => { const b = document.getElementById('weekBar'), r = b.getBoundingClientRect(), ps = getComputedStyle(b, '::before'),
+          a = document.getElementById('postBack').getBoundingClientRect(), t = b.querySelector('.theme-toggle').getBoundingClientRect();
+          return {show: b.classList.contains('show') && r.top >= -1, frost: +ps.opacity, blur: ps.backdropFilter || ps.webkitBackdropFilter,
+                  archiveLeft: a.left < innerWidth / 4, toggleRight: t.right > innerWidth * 3 / 4, y: document.getElementById('postView').scrollTop,
+                  step: parseFloat(getComputedStyle(document.getElementById('postNext')).fontSize)}; }"""
+        b0 = wb.evaluate(WB)
+        check(tag + ": the week has its own bar, ← ARCHIVE on the left and the theme toggle on the right",
+              b0["show"] and b0["archiveLeft"] and b0["toggleRight"], b0)
+        check(tag + ": clear at the top of the week, so it does not blur the title", b0["frost"] < 0.05, b0)
+        check(tag + ": the < and > are a size up from the title", b0["step"] >= 18, b0["step"])
+        wb.evaluate("() => document.getElementById('postView').scrollBy(0, 1200)"); wb.wait_for_timeout(300)
+        check(tag + ": scrolling down, it lingers a moment", wb.evaluate(WB)["show"])
+        wb.wait_for_timeout(2000)
+        check(tag + ": then slides away", not wb.evaluate("() => document.getElementById('weekBar').classList.contains('show')"))
+        wb.evaluate("() => document.getElementById('postView').scrollBy(0, -150)"); wb.wait_for_timeout(600)
+        b1 = wb.evaluate(WB)
+        check(tag + ": and comes back on the way up, frosted like the archive's bar", b1["show"] and b1["frost"] > 0.95 and "blur" in (b1["blur"] or ""), b1)
+        wb.click("#weekBar .theme-toggle"); wb.wait_for_timeout(700)
+        check(tag + ": its toggle changes the theme, and the archive's toggles follow",
+              len(set(wb.evaluate("() => [...document.querySelectorAll('.theme-toggle')].map(t => t.getAttribute('aria-label'))"))) == 1)
+        wb.close()
+
     # ---------------- the keyboard in the grid ----------------
     kb = br.new_page(viewport={"width": 1440, "height": 900})
     kb.goto(B + "/v5/", wait_until="load"); kb.wait_for_timeout(800)

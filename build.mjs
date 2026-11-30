@@ -467,7 +467,10 @@ ${years.map(yearBlock).join('\n')}
 
 <div class="post-scrim" id="postScrim"></div>
 <div class="post-view" id="postView" role="dialog" aria-label="Week" aria-hidden="true" tabindex="-1">
-  <button type="button" class="post-back" id="postBack">&larr; ARCHIVE</button>
+  <div class="week-bar show at-top" id="weekBar">
+    <button type="button" class="post-back" id="postBack">&larr; ARCHIVE</button>
+    ${themeToggle}
+  </div>
   <div class="col">
     <div class="post-head">
       <button type="button" class="post-step" id="postPrev" aria-label="Previous week">&lt;</button>

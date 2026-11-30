@@ -27,6 +27,7 @@
 
   var mqWide = window.matchMedia('(min-width: 720px)');
   var mqMouse = window.matchMedia('(hover: hover) and (pointer: fine)');
+  var weekBarOpened = null;   // set up with the week's bar, further down
 
   // While a week is open the grid stays drawn underneath it (the flight home lands on it), but the page
   // itself must not keep its own scrollbar beside the week's, or a computer shows two bars on one edge.
@@ -505,6 +506,7 @@
     postScrim.classList.remove('leaving');
     postView.classList.toggle('instant', !animate);
     lockPage();
+    if (weekBarOpened) weekBarOpened();   // a fresh week starts with its bar showing
     postView.classList.add('open');
     // The grid stays in view under the week, drawn and ready. Hiding it once the week covered it made Safari
     // let go of its drawn pixels after a few seconds, so the flight home had to redraw the whole grid in its
@@ -896,6 +898,50 @@
       if (p && !p.left) settleSwipe();
     }, 260);
   }, { passive: false });
+
+  // ---------- the week's bar ----------
+  // The same manners as the archive's scroll-up bar: there at the top of the week and whenever you head back
+  // up; scrolling down, it lingers a moment (longer on a desktop) and slides away; a resting mouse holds it.
+  var weekBar = document.getElementById('weekBar');
+  if (weekBar) {
+    var lastWeekY = 0, weekTicking = false, weekHide = 0, overWeekBar = false;
+    var showWeekBar = function () { clearTimeout(weekHide); weekHide = 0; weekBar.classList.add('show'); };
+    var laterHideWeekBar = function () {
+      if (weekHide || !weekBar.classList.contains('show')) return;
+      weekHide = setTimeout(function () {
+        weekHide = 0;
+        if (!overWeekBar && postView.scrollTop > 40) weekBar.classList.remove('show');
+      }, mqWide.matches ? 1800 : 1400);
+    };
+    weekBar.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { overWeekBar = true; clearTimeout(weekHide); weekHide = 0; } });
+    weekBar.addEventListener('pointerleave', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      overWeekBar = false;
+      if (postView.scrollTop > 40) laterHideWeekBar();
+    });
+    postView.addEventListener('scroll', function () {
+      if (weekTicking) return;
+      weekTicking = true;
+      requestAnimationFrame(function () {
+        weekTicking = false;
+        var y = postView.scrollTop, dy = y - lastWeekY;
+        weekBar.classList.toggle('at-top', y <= 40);
+        if (y <= 40) { showWeekBar(); lastWeekY = y; return; }   // at the top of the week
+        if (Math.abs(dy) < 6) return;                               // ignore tiny movements
+        if (dy < 0) showWeekBar(); else laterHideWeekBar();
+        lastWeekY = y;
+      });
+    }, { passive: true });
+    weekBarOpened = function () {   // a week has just opened (at its top, or scrolled to a photo)
+      showWeekBar();
+      // A frame later, once the week has been scrolled to the photo, so that move is not taken for you
+      // scrolling down
+      requestAnimationFrame(function () {
+        lastWeekY = postView.scrollTop;
+        weekBar.classList.toggle('at-top', lastWeekY <= 40);
+      });
+    };
+  }
 
   // ---------- scroll-up bar ----------
   // The header scrolls away with the page, so the controls come back as a thin bar whenever you head
