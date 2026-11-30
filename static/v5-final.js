@@ -43,11 +43,16 @@
     const apply = () => { html.dataset.theme = next; paintTheme(); };
     if (still.matches) return apply();
     // One crossfade of the whole page drawn by the browser; fading each element's colours repaints everything
-    // every frame. window.__noViewTransition lets the tests exercise the fallback.
-    if (document.startViewTransition && !window.__noViewTransition) { document.startViewTransition(apply); return; }
-    html.classList.add('theme-fading');
+    // every frame. But not over an open week: Safari's picture of the week keeps the old text colour, which
+    // then catches up a beat late. Only the week and its bar are on screen then, so just their colours fade.
+    // window.__noViewTransition lets the tests exercise the fallback.
+    const week = view.classList.contains('open');
+    if (!week && document.startViewTransition && !window.__noViewTransition) { document.startViewTransition(apply); return; }
+    const cls = week ? 'week-fading' : 'theme-fading';
+    html.classList.remove('week-fading', 'theme-fading');
+    html.classList.add(cls);
     clearTimeout(fadeTimer);
-    fadeTimer = setTimeout(() => html.classList.remove('theme-fading'), 650);
+    fadeTimer = setTimeout(() => html.classList.remove(cls), 650);
     apply();
   }
   for (const t of toggles) {

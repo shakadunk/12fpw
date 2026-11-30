@@ -108,6 +108,10 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 .theme-fading, .theme-fading *:not(.ic-disc):not(.ic-ray), .theme-fading *::before, .theme-fading *::after {
   transition: background-color .55s var(--ease-open), color .55s var(--ease-open), border-color .55s var(--ease-open) !important;
 }
+/* Over an open week (see setTheme): only the week and its bar fade; the grid under them just switches. */
+.week-fading :is(.post-view, .week-bar), .week-fading :is(.post-view, .week-bar) *:not(.ic-disc):not(.ic-ray), .week-fading .week-bar::before {
+  transition: background-color .55s var(--ease-open), color .55s var(--ease-open), border-color .55s var(--ease-open) !important;
+}
 
 /* YEAR menu: the years stacked on a small frosted patch, feathered on every edge. */
 .years {

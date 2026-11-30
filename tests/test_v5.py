@@ -769,6 +769,23 @@ with sync_playwright() as pw:
     check("back at 100% it is exactly where it started",
           seen[-1][1]["row"] == base["row"] and abs(seen[-1][1]["f"] - base["f"]) < 0.08, (base, seen[-1]))
     gp.close()
+    # Over an open week the theme fades the colours rather than crossfading a picture: Safari's picture of the
+    # week kept the old text colour, which caught up a beat after the page (Shaka's recording, 2026-11-30).
+    wt = br.new_page(viewport={"width": 1440, "height": 900})
+    wt.goto(B + PAGE + "#2023-w2", wait_until="load"); wt.wait_for_timeout(1200)
+    wt.evaluate("""() => { window.__vt = 0; const vt = document.startViewTransition.bind(document);
+      document.startViewTransition = (cb) => { window.__vt++; return vt(cb); }; }""")
+    wt.evaluate("""() => { window.__txt = []; const p = document.querySelector('#postText p'), h = document.getElementById('postHead'), t0 = performance.now();
+      const f = () => { window.__txt.push([getComputedStyle(p).color, getComputedStyle(h).color, getComputedStyle(document.getElementById('postView')).backgroundColor]);
+        if (performance.now() - t0 < 700) requestAnimationFrame(f); }; requestAnimationFrame(f);
+      document.querySelector('#weekBar .theme-toggle').click(); }""")
+    wt.wait_for_timeout(900)
+    wf = wt.evaluate("() => ({vt: window.__vt, txt: window.__txt, fading: /fading/.test(document.documentElement.className)})")
+    steps = lambda i: len({row[i] for row in wf["txt"]})
+    check("over an open week the theme fades the week's colours instead of crossfading a picture", wf["vt"] == 0, wf["vt"])
+    check("and the writing, the title and the page change together, gradually", steps(0) >= 4 and steps(1) >= 4 and steps(2) >= 4, [steps(0), steps(1), steps(2)])
+    check("and the fade switches itself off afterwards", not wf["fading"])
+    wt.close()
     br.close()
 
 srv.terminate()
