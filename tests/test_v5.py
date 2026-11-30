@@ -11,6 +11,7 @@ os.makedirs(shots, exist_ok=True)
 srv = subprocess.Popen(["node", "scripts/serve.mjs"], cwd=proj, env={**os.environ, "PORT": "3279"}, stdout=subprocess.DEVNULL)
 time.sleep(1)
 B = "http://localhost:3279"
+PAGE = os.environ.get("V5_PAGE", "/v5/")   # V5_PAGE=/v5-final/ runs the same checks on the rewrite
 res = []
 def check(name, cond, extra=""):
     res.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
@@ -30,7 +31,7 @@ with sync_playwright() as pw:
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" else None)
-    pg.goto(B + "/v5/", wait_until="load")
+    pg.goto(B + PAGE, wait_until="load")
     pg.wait_for_timeout(1800)
 
     g = pg.evaluate("""() => {
@@ -283,7 +284,7 @@ with sync_playwright() as pw:
 
     # ---------------- one scrollbar at a time (desktop) ----------------
     sb = br.new_page(viewport={"width": 1440, "height": 900})
-    sb.goto(B + "/v5/", wait_until="load"); sb.wait_for_timeout(800)
+    sb.goto(B + PAGE, wait_until="load"); sb.wait_for_timeout(800)
     SB = """() => ({overflow: getComputedStyle(document.documentElement).overflowY, y: pageYOffset,
       x: Math.round(document.querySelector('.fg-cell img[data-k="2024-5"][data-n="4"]').parentNode.getBoundingClientRect().left)})"""
     t = sb.locator('.fg-cell img[data-k="2024-5"][data-n="4"]'); t.scroll_into_view_if_needed(); sb.wait_for_timeout(300)
@@ -300,7 +301,7 @@ with sync_playwright() as pw:
     # ---------------- the week's own bar: ← ARCHIVE and the theme toggle ----------------
     for w, h, mob in ((1440, 900, False), (390, 760, True)):
         wb = br.new_page(viewport={"width": w, "height": h}, is_mobile=mob, has_touch=mob)
-        wb.goto(B + "/v5/", wait_until="load"); wb.wait_for_timeout(800)
+        wb.goto(B + PAGE, wait_until="load"); wb.wait_for_timeout(800)
         tag = "desktop" if not mob else "phone"
         wb.locator('.fg-label[data-k="2024-5"]').click(); wb.wait_for_timeout(1200)
         WB = """() => { const b = document.getElementById('weekBar'), r = b.getBoundingClientRect(), ps = getComputedStyle(b, '::before'),
@@ -337,7 +338,7 @@ with sync_playwright() as pw:
     for w, h, mob in ((1440, 900, False), (390, 760, True)):
         tag = "desktop" if not mob else "phone"
         hp = br.new_page(viewport={"width": w, "height": h}, is_mobile=mob, has_touch=mob)
-        hp.goto(B + "/v5/", wait_until="load"); hp.wait_for_timeout(800)
+        hp.goto(B + PAGE, wait_until="load"); hp.wait_for_timeout(800)
         hp.evaluate("() => scrollTo(0, 3000)"); hp.wait_for_timeout(300); hp.evaluate("() => scrollTo(0, 2900)"); hp.wait_for_timeout(400)
         hp.evaluate("() => { window.__pick = [...document.querySelectorAll('.fg-cell img')].find(i => { const r = i.getBoundingClientRect(); return r.top > 200 && r.bottom < innerHeight - 50; }); }")
         icon0 = hp.evaluate("() => { const r = document.querySelector('#slimbar .theme-toggle').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }")
@@ -354,7 +355,7 @@ with sync_playwright() as pw:
 
     # ---------------- the keyboard in the grid ----------------
     kb = br.new_page(viewport={"width": 1440, "height": 900})
-    kb.goto(B + "/v5/", wait_until="load"); kb.wait_for_timeout(800)
+    kb.goto(B + PAGE, wait_until="load"); kb.wait_for_timeout(800)
     AT = """() => { const a = document.activeElement; return a.dataset && a.dataset.k ? a.dataset.k + (a.dataset.n ? '#' + a.dataset.n : ' label') : (a.id || a.tagName); }"""
     for _ in range(3): kb.keyboard.press("Tab")
     check("keyboard: Tab goes week to week, not through every photo", kb.evaluate(AT) == "2024-9 label", kb.evaluate(AT))
@@ -370,7 +371,7 @@ with sync_playwright() as pw:
     check("keyboard: with a visible ring on it", kb.evaluate("() => document.activeElement.matches(':focus-visible') && getComputedStyle(document.activeElement).outlineStyle === 'solid'"))
     kb.close()
     kp = br.new_page(viewport={"width": 390, "height": 844})
-    kp.goto(B + "/v5/", wait_until="load"); kp.wait_for_timeout(800)
+    kp.goto(B + PAGE, wait_until="load"); kp.wait_for_timeout(800)
     for _ in range(3): kp.keyboard.press("Tab")
     for key in ("ArrowRight", "ArrowDown"): kp.keyboard.press(key)
     check("keyboard, 3 across: down goes to the photo below in the same week", kp.evaluate(AT) == "2024-9#4", kp.evaluate(AT))
@@ -403,10 +404,10 @@ with sync_playwright() as pw:
     tp = pg.evaluate(PS)
     fl = pg.evaluate("() => window.__fly")
     check("desktop: a long swipe sends the photo home, from where the swipe left it", not tp["open"] and len(fl) == 1 and fl[0] > 400, {"state": tp, "flight starts at x": fl})
-    check("desktop: and the rest of the gesture does not carry on into the browser's own back", tp["hash"] == "" and pg.url.endswith("/v5/"), pg.url)
+    check("desktop: and the rest of the gesture does not carry on into the browser's own back", tp["hash"] == "" and pg.url.endswith(PAGE), pg.url)
 
     # ---------------- a shared link, and the Back button ----------------
-    pg.goto(B + "/v5/#2024-w3-i8", wait_until="load")
+    pg.goto(B + PAGE + "#2024-w3-i8", wait_until="load")
     pg.wait_for_timeout(1500)
     check("a shared link opens straight into that week", pg.evaluate(OPEN))
     dl = pg.evaluate("""() => { const b = document.getElementById('postStack').children[7].getBoundingClientRect();
@@ -502,7 +503,7 @@ with sync_playwright() as pw:
 
     # ---------------- the scroll-up bar (V2) ----------------
     sp = br.new_page(viewport={"width": 1440, "height": 900})
-    sp.goto(B + "/v5/", wait_until="load")
+    sp.goto(B + PAGE, wait_until="load")
     sp.wait_for_timeout(1500)
     sp.mouse.move(720, 700)   # park the pointer off the bar, or resting on it holds it open
     SHOW = "() => document.getElementById('slimbar').classList.contains('show')"
@@ -544,7 +545,7 @@ with sync_playwright() as pw:
     ph = br.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     perrs = []
     ph.on("pageerror", lambda e: perrs.append(str(e)))
-    ph.goto(B + "/v5/", wait_until="load")
+    ph.goto(B + PAGE, wait_until="load")
     ph.wait_for_timeout(1600)
     m = ph.evaluate("""() => { const row = document.querySelector('.fg-row');
       const cell = document.querySelector('.fg-cell'), img = cell.querySelector('img');
@@ -557,7 +558,7 @@ with sync_playwright() as pw:
               overflow: document.documentElement.scrollWidth > innerWidth + 1}; }""")
     check("phone: 3 across (V2)", m["cols"] == 3, m["cols"])
     p3 = br.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=3, has_touch=True, is_mobile=True)
-    p3.goto(B + "/v5/", wait_until="load"); p3.wait_for_timeout(800)
+    p3.goto(B + PAGE, wait_until="load"); p3.wait_for_timeout(800)
     pgs = p3.evaluate("() => document.querySelector('.fg-cell img').currentSrc")
     check("phone: at an iPhone's 3x the grid draws the 480px copies", pgs.endswith("-g2.jpg"), pgs)
     p3.close()
@@ -699,7 +700,7 @@ with sync_playwright() as pw:
 
     # ---------------- desktop: the dense one-line week has no room for the blurb ----------------
     dp = br.new_page(viewport={"width": 1440, "height": 900})
-    dp.goto(B + "/v5/", wait_until="load")
+    dp.goto(B + PAGE, wait_until="load")
     dp.wait_for_timeout(400)
     dt = dp.evaluate("""() => { const t = document.querySelector('.fg-text[data-k="2024-5"]');
       return {present: !!t, hidden: t && getComputedStyle(t).display === 'none'}; }""")
@@ -744,7 +745,7 @@ with sync_playwright() as pw:
     # week is four rows tall instead of one: the week you are on must survive even that.
     BASE_W, BASE_H = 1440, 800
     gp = br.new_page(viewport={"width": BASE_W, "height": BASE_H})
-    gp.goto(B + "/v5/", wait_until="load"); gp.wait_for_timeout(1500)
+    gp.goto(B + PAGE, wait_until="load"); gp.wait_for_timeout(1500)
     gp.add_style_tag(content="*{overflow-anchor:none!important}")
     gp.evaluate("document.querySelectorAll('.fg-week')[9].scrollIntoView({block: 'center'})")
     gp.wait_for_timeout(600)

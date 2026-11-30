@@ -13,6 +13,7 @@ proj = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 srv = subprocess.Popen(["node", "scripts/serve.mjs"], cwd=proj, env={**os.environ, "PORT": "3281"}, stdout=subprocess.DEVNULL)
 time.sleep(1)
 B = "http://localhost:3281"
+PAGE = os.environ.get("V5_PAGE", "/v5/")   # V5_PAGE=/v5-final/ runs the same checks on the rewrite
 res = []
 def check(name, cond, extra=""):
     res.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
@@ -33,7 +34,7 @@ try:
         pg = br.new_page(viewport={"width": 1440, "height": 900})
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.goto(B + "/v5/", wait_until="load"); pg.wait_for_timeout(1500)
+        pg.goto(B + PAGE, wait_until="load"); pg.wait_for_timeout(1500)
         stalls = []
         for run in range(5):
             pg.evaluate("() => scrollTo(0, 1200)"); pg.wait_for_timeout(600)
