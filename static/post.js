@@ -2,18 +2,9 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const MAX = 12, html = document.documentElement;
+  const MAX = 12;
   const slots = $('slots'), drop = $('drop'), pick = $('pick'), status = $('status');
   let files = [];   // the photos, in posting order
-
-  // Light/dark, as on the site
-  const paint = () => document.querySelector('.theme-toggle').setAttribute('aria-label', html.dataset.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
-  document.querySelector('.theme-toggle').addEventListener('click', () => {
-    const next = html.dataset.theme === 'dark' ? 'light' : 'dark', apply = () => { html.dataset.theme = next; paint(); };
-    try { localStorage.setItem('theme', next); } catch {}
-    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply); else apply();
-  });
-  paint();
 
   // A batch lands in file-name order (12 before 2 would be wrong, so numbers compare as numbers)
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });

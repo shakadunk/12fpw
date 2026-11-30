@@ -616,6 +616,41 @@ ${years.map(yearBlock).join('\n')}
 `;
 }
 
+// The 404, in the V5 look: same header and theme, a plain way home.
+function notFoundPage() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Not found — ${esc(cfg.name)}</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/v5-final.css">
+<link rel="stylesheet" href="/post.css">
+<script>
+(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem('theme');}catch(e){}
+d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';})();
+</script>
+</head>
+<body>
+<header class="site-head">
+  <a class="year-pick back" href="/v5-final/">&larr; ARCHIVE</a>
+  <a class="site-name back" href="/"><span class="long">${esc(cfg.name)}</span><span class="short">${esc(cfg.short || cfg.name)}</span></a>
+  ${themeToggle}
+</header>
+<main class="lost">
+  <h1>Not found.</h1>
+  <p><a href="/">Home</a><a href="/v5-final/">Archive</a></p>
+</main>
+<script src="/theme.js" defer></script>
+</body>
+</html>
+`;
+}
+
 // ---------- the weekly posting page (/post/) ----------
 // A text box and 12 photo slots in order. Publishing is not connected yet (see static/post.js).
 function composePage(posts) {
@@ -661,6 +696,7 @@ d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: lig
   <p class="status" id="status" role="status"></p>
   <button type="button" class="publish" id="publish" disabled>PUBLISH</button>
 </main>
+<script src="/theme.js" defer></script>
 <script src="/post.js" defer></script>
 </body>
 </html>
@@ -703,7 +739,7 @@ posts.forEach((p, i) => {
     if (/\.(jpe?g|png|webp|gif|avif)$/i.test(f)) fs.copyFileSync(path.join(p.dir, f), path.join(dist, p.url.slice(1), f));
   }
 });
-write('404.html', layout({ title: 'Not found', path: '/404', page: '404', body: `<section class="home"><p class="display">Not found.</p><p><a href="/">Home</a> &nbsp; <a href="/archive/">Archive</a></p></section>` }));
+write('404.html', notFoundPage());
 
 console.log(`Built ${posts.length} post${posts.length === 1 ? '' : 's'}, ${posts.reduce((a, p) => a + p.images.length, 0)} images → dist/`);
 

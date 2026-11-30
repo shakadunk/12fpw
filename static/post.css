@@ -25,3 +25,10 @@ textarea { display: block; width: 100%; font-size: 15px; line-height: 1.7; resiz
 .publish { font-size: 12px; letter-spacing: .08em; }
 .publish:disabled { color: var(--mute); border-color: var(--line); cursor: default; }
 @media (min-width: 720px) { .slots { grid-template-columns: repeat(6, 1fr); } }
+
+/* the 404 */
+.lost { max-width: 680px; margin: 0 auto; padding: 14vh 20px 96px; }
+.lost h1 { margin-bottom: 28px; font-size: clamp(40px, 8vw, 72px); font-weight: 400; letter-spacing: -.02em; line-height: 1.05; color: var(--fg); }
+.lost p { display: flex; gap: 24px; font-size: 15px; }
+.lost a { color: var(--text); text-underline-offset: 3px; }
+.site-name.back { color: var(--fg); }
