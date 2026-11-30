@@ -1,0 +1,27 @@
+/* The weekly posting page (/post/). Rides on v5-final.css for the header, theme and colours. */
+.back { color: var(--mute); text-decoration: none; transition: color .15s; }
+.back:hover { color: var(--fg); }
+.compose { max-width: 680px; margin: 0 auto; padding: 24px 20px 96px; }
+.when { display: flex; gap: 24px; margin-bottom: 28px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.when input { width: 4.5em; margin-left: 6px; }
+input, textarea { font: inherit; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 4px 0; }
+input:focus, textarea:focus { outline: none; border-color: var(--fg); }
+textarea { display: block; width: 100%; font-size: 15px; line-height: 1.7; resize: vertical; margin-bottom: 32px; }
+.field { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.drop { padding: 22px; margin-bottom: 18px; text-align: center; font-size: 13px; color: var(--text); border: 1px dashed var(--line); transition: border-color .15s; }
+.drop.over, .drop:focus { outline: none; border-color: var(--fg); }
+.drop button, .publish { font: inherit; color: var(--fg); background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0; cursor: pointer; }
+.hint { margin-top: 6px; font-size: 12px; color: var(--mute); }
+/* 12 numbered slots, in the order they will post; 3 across like the phone grid, 6 on a wide screen */
+.slots { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 24px; }
+.slot { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); font-size: 11px; color: var(--mute); }
+.slot img { position: absolute; inset: 20px 6px 6px; width: calc(100% - 12px); height: calc(100% - 26px); object-fit: contain; cursor: grab; }
+.slot.dragging { opacity: .35; }
+.slot.target { border-color: var(--fg); }
+.slot b { position: absolute; top: 4px; left: 6px; font-weight: 500; z-index: 1; }
+.slot button { position: absolute; top: 2px; right: 4px; z-index: 1; font: inherit; font-size: 15px; line-height: 1; color: var(--mute); background: none; border: 0; padding: 2px 4px; cursor: pointer; }
+.slot button:hover { color: var(--fg); }
+.status { min-height: 1.4em; margin-bottom: 16px; font-size: 12px; letter-spacing: .04em; color: var(--mute); }
+.publish { font-size: 12px; letter-spacing: .08em; }
+.publish:disabled { color: var(--mute); border-color: var(--line); cursor: default; }
+@media (min-width: 720px) { .slots { grid-template-columns: repeat(6, 1fr); } }

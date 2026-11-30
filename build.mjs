@@ -491,6 +491,15 @@ ${years.map(yearBlock).join('\n')}
 `;
 }
 
+// Sun (a small circle, eight rays) switches to light; moon (a larger plain circle) to dark. Each ray runs
+// from the circle outward, so it grows out of it or draws back into it (see v5-final.css).
+const rays = [0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
+  const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180), at = (r) => [(8 + r * c).toFixed(2), (8 + r * s).toFixed(2)];
+  const [[x1, y1], [x2, y2]] = [at(4.4), at(6.6)];
+  return `<line class="ic-ray" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+}).join('');
+const themeToggle = `<button type="button" class="theme-toggle" aria-label="Switch theme"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle class="ic-disc" cx="8" cy="8" r="5"/>${rays}</svg></button>`;
+
 // ---------- V5-FINAL (hidden preview at /v5-final/) ----------
 // V5 rewritten clean: the same page, look and motion. The archive is V2's grid; touch a photo and its week
 // opens in place, zooming out of the thumbnail. When this goes live it replaces v5Page.
@@ -545,15 +554,6 @@ ${posts.filter((p) => p.year === y).map(week).join('\n')}
 ${[...years].sort().map((y) => `      <button type="button" data-filter="${y}" aria-pressed="false">${y}</button>`).join('\n')}
     </div>
   </div>`;
-
-  // Sun (a small circle, eight rays) switches to light; moon (a larger plain circle) to dark. Each ray runs
-  // from the circle outward, so it grows out of it or draws back into it (see v5-final.css).
-  const rays = [0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
-    const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180), at = (r) => [(8 + r * c).toFixed(2), (8 + r * s).toFixed(2)];
-    const [[x1, y1], [x2, y2]] = [at(4.4), at(6.6)];
-    return `<line class="ic-ray" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
-  }).join('');
-  const themeToggle = `<button type="button" class="theme-toggle" aria-label="Switch theme"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle class="ic-disc" cx="8" cy="8" r="5"/>${rays}</svg></button>`;
 
   return `<!doctype html>
 <html lang="en">
@@ -616,6 +616,57 @@ ${years.map(yearBlock).join('\n')}
 `;
 }
 
+// ---------- the weekly posting page (/post/) ----------
+// A text box and 12 photo slots in order. Publishing is not connected yet (see static/post.js).
+function composePage(posts) {
+  const last = posts[0];
+  const [year, week] = last ? (last.week >= 52 ? [last.year + 1, 1] : [last.year, last.week + 1]) : [new Date().getFullYear(), 1];
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(cfg.name)} — new post</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/v5-final.css">
+<link rel="stylesheet" href="/post.css">
+<script>
+(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem('theme');}catch(e){}
+d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';})();
+</script>
+</head>
+<body>
+<header class="site-head">
+  <a class="year-pick back" href="/v5-final/">&larr; ARCHIVE</a>
+  <span class="site-name">NEW POST</span>
+  ${themeToggle}
+</header>
+<main class="compose">
+  <div class="when">
+    <label>Week <input id="week" type="number" min="1" max="53" value="${week}"></label>
+    <label>Year <input id="year" type="number" min="2023" max="2100" value="${year}"></label>
+  </div>
+  <label class="field" for="text">Writing</label>
+  <textarea id="text" rows="8" placeholder="Paste the week's text. A blank line starts a new paragraph."></textarea>
+  <div class="field"><label for="pick">Photos</label><span id="count">0 of 12</span></div>
+  <div class="drop" id="drop" tabindex="0">
+    <input id="pick" type="file" accept="image/*" multiple hidden>
+    <p>Drop the 12 photos here, or <button type="button" id="choose">choose them</button>.</p>
+    <p class="hint">They are placed in file-name order. Drag one to move it.</p>
+  </div>
+  <ol class="slots" id="slots"></ol>
+  <p class="status" id="status" role="status"></p>
+  <button type="button" class="publish" id="publish" disabled>PUBLISH</button>
+</main>
+<script src="/post.js" defer></script>
+</body>
+</html>
+`;
+}
+
 function postPage(p, newer, older) {
   const nav = (q, dir) => (q ? `<a href="${q.url}">${dir === 'older' ? '← ' : ''}${esc(weekLabel(q))}, ${q.year}${dir === 'newer' ? ' →' : ''}</a>` : '<span></span>');
   return layout({
@@ -644,6 +695,7 @@ write('index.html', homePage(posts));
 write('archive/index.html', archivePage(posts));
 write('v3/index.html', v3Page(posts));   // hidden redesign preview; nothing links to it
 write('v5/index.html', v5Page(posts));   // the same, one step further back towards V2
+write('post/index.html', composePage(posts));   // private weekly posting page
 write('v5-final/index.html', v5FinalPage(posts));   // V5 rewritten clean
 posts.forEach((p, i) => {
   write(`${p.url.slice(1)}index.html`, postPage(p, posts[i - 1], posts[i + 1]));
