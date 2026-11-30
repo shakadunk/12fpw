@@ -467,10 +467,6 @@ ${years.map(yearBlock).join('\n')}
 
 <div class="post-scrim" id="postScrim"></div>
 <div class="post-view" id="postView" role="dialog" aria-label="Week" aria-hidden="true" tabindex="-1">
-  <div class="week-bar show at-top" id="weekBar">
-    <button type="button" class="post-back" id="postBack">&larr; ARCHIVE</button>
-    ${themeToggle}
-  </div>
   <div class="col">
     <div class="post-head">
       <button type="button" class="post-step" id="postPrev" aria-label="Previous week">&lt;</button>
@@ -480,6 +476,12 @@ ${years.map(yearBlock).join('\n')}
     <div class="post-text" id="postText" hidden></div>
     <div class="post-stack" id="postStack"></div>
   </div>
+</div>
+<!-- The week's bar stands outside the week, so it does not fade with it: when the archive's bar is showing
+     as a week opens, this one takes its place where it is (see v5.js, handBarTo*). -->
+<div class="week-bar at-top" id="weekBar">
+  <button type="button" class="post-back" id="postBack">&larr; ARCHIVE</button>
+  ${themeToggle}
 </div>
 
 <script type="application/json" id="v5data">${JSON.stringify(manifest).replace(/</g, '\\u003c')}</script>

@@ -28,6 +28,8 @@
   var mqWide = window.matchMedia('(min-width: 720px)');
   var mqMouse = window.matchMedia('(hover: hover) and (pointer: fine)');
   var weekBarOpened = null;   // set up with the week's bar, further down
+  var weekBarClosing = null;  // likewise
+  var slimNow = null;         // set up with the archive's bar: show (true) or hide (false) it at once
 
   // While a week is open the grid stays drawn underneath it (the flight home lands on it), but the page
   // itself must not keep its own scrollbar beside the week's, or a computer shows two bars on one edge.
@@ -584,6 +586,7 @@
     }
 
     unlockPage();   // the page scrolls again (and the grid can be moved to meet the flight)
+    if (weekBarClosing) weekBarClosing();
 
     // Back in view before anything flies, so the photo has an archive to land on and the week fades off
     // it rather than off a blank page.
@@ -801,13 +804,19 @@
     postScrim.style.opacity = '';
     setTimeout(function () { if (!swipe) { postView.style.transition = ''; postScrim.style.transition = ''; } }, 260);
   }
-  postView.addEventListener('touchstart', function (e) {
+  // The week's bar stands outside the week, so a swipe from the edge that starts on it is caught there too
+  function onWeekTouch(type, fn, opts) {
+    postView.addEventListener(type, fn, opts);
+    var bar = document.getElementById('weekBar');
+    if (bar) bar.addEventListener(type, fn, opts);
+  }
+  onWeekTouch('touchstart', function (e) {
     if (!weekShown() || e.touches.length !== 1 || e.touches[0].clientX > EDGE) return;
     e.preventDefault();
     var t = e.touches[0];
     swipe = { x: t.clientX, y: t.clientY, ly: t.clientY, at: Date.now(), mode: '', dx: 0 };
   }, { passive: false });
-  postView.addEventListener('touchmove', function (e) {
+  onWeekTouch('touchmove', function (e) {
     if (!swipe) return;
     e.preventDefault();
     var t = e.touches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
@@ -825,7 +834,7 @@
     }
     swipe.ly = t.clientY;
   }, { passive: false });
-  postView.addEventListener('touchend', function (e) {
+  onWeekTouch('touchend', function (e) {
     var sw = swipe;
     swipe = null;
     if (!sw) return;
@@ -845,7 +854,7 @@
       settleSwipe();
     }
   }, { passive: false });
-  postView.addEventListener('touchcancel', function () {
+  onWeekTouch('touchcancel', function () {
     if (!swipe) return;
     swipe = null;
     settleSwipe();
@@ -932,14 +941,47 @@
         lastWeekY = y;
       });
     }, { passive: true });
-    weekBarOpened = function () {   // a week has just opened (at its top, or scrolled to a photo)
-      showWeekBar();
+    // The handoff between the two bars. If the archive's bar is showing as a week opens, the week's bar takes
+    // its place at once, where it is, frosted like it, and the archive's goes from under it in the same frame:
+    // the band and the theme icon never move, only YEAR becomes ← ARCHIVE. Otherwise the week's bar fades
+    // in with the week. Leaving is the mirror image.
+    var barTimer = 0;
+    var instantly = function (el, fn) {   // no slide, no fade, frost included (see .snap in v5.css)
+      el.classList.add('snap'); fn(); void el.offsetWidth; el.classList.remove('snap');
+    };
+    weekBarOpened = function () {   // a week has just opened (at its top, or scrolled to a photo), or another replaced it
+      clearTimeout(barTimer);
+      if (weekBar.classList.contains('live')) {
+        showWeekBar();
+      } else if (slimbar && slimbar.classList.contains('show')) {
+        instantly(weekBar, function () { weekBar.classList.remove('at-top'); weekBar.classList.add('live', 'show'); });
+        clearTimeout(weekHide); weekHide = 0;
+        if (slimNow) slimNow(false);
+      } else {
+        instantly(weekBar, function () { weekBar.classList.add('show'); weekBar.classList.toggle('at-top', true); });
+        weekBar.style.transition = 'opacity .3s var(--ease-open) .25s, visibility 0s';   // with the week's own fade
+        weekBar.classList.add('live');
+        barTimer = setTimeout(function () { weekBar.style.transition = ''; }, 600);
+      }
       // A frame later, once the week has been scrolled to the photo, so that move is not taken for you
-      // scrolling down
+      // scrolling down. At the top of the week the frost then fades off the title.
       requestAnimationFrame(function () {
         lastWeekY = postView.scrollTop;
         weekBar.classList.toggle('at-top', lastWeekY <= 40);
       });
+    };
+    weekBarClosing = function () {
+      clearTimeout(barTimer); clearTimeout(weekHide); weekHide = 0;
+      if (!weekBar.classList.contains('live')) return;
+      var siteHead = document.querySelector('.site-head');
+      if (weekBar.classList.contains('show') && slimNow && window.pageYOffset > (siteHead ? siteHead.offsetHeight : 120)) {
+        slimNow(true);   // the archive's bar is back in the same frame, where this one was
+        instantly(weekBar, function () { weekBar.classList.remove('live', 'show'); });
+      } else {
+        weekBar.style.transition = 'opacity .5s var(--ease-open), visibility 0s linear .5s';   // with the week's fade
+        weekBar.classList.remove('live');
+        barTimer = setTimeout(function () { weekBar.style.transition = ''; weekBar.classList.remove('show'); }, 600);
+      }
     };
   }
 
@@ -972,6 +1014,14 @@
     });
 
     function topZone() { return siteHead ? siteHead.offsetHeight : 120; }
+    slimNow = function (on) {   // at once, no slide: the week's bar is handing over (or taking over) in place
+      cancelHide(); hidePending = false;
+      slimbar.classList.add('snap');
+      slimbar.classList.toggle('show', on);
+      void slimbar.offsetWidth;
+      slimbar.classList.remove('snap');
+      lastSlimY = window.pageYOffset;
+    };
     function slimUpdate() {
       slimTicking = false;
       var y = window.pageYOffset;

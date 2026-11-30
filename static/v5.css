@@ -301,7 +301,7 @@ html.week-open { overflow: hidden; }
   top: 0;
   left: 0;
   right: 0;
-  z-index: 310;
+  z-index: 320;   /* over the week (300); under a flying photo (400) */
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: baseline;
@@ -312,13 +312,19 @@ html.week-open { overflow: hidden; }
   text-transform: uppercase;
   transform: translateY(calc(-100% - 44px));
   visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
   transition: transform .35s var(--ease-open), visibility 0s linear .35s;
 }
-.week-bar.show { transform: none; visibility: visible; transition: transform .35s var(--ease-open), visibility 0s; }
+/* live: a week is open. show: the bar is in (not slid away). */
+.week-bar.live { opacity: 1; pointer-events: auto; }
+.week-bar.live.show { transform: none; visibility: visible; transition: transform .35s var(--ease-open), visibility 0s; }
 /* At the very top of the week there is nothing under it to frost, and the feather would blur the week's
    title, so it is clear there, as the archive's own header is; the frost fades in once you have scrolled. */
 .week-bar::before { transition: opacity .25s var(--ease-open); }
 .week-bar.at-top::before { opacity: 0; }
+/* A bar handing over to the other one changes in a single frame: no slide, no fade, frost included. */
+.slimbar.snap, .slimbar.snap::before, .week-bar.snap, .week-bar.snap::before { transition: none !important; }
 .week-bar .post-back { grid-column: 1; justify-self: start; padding: 10px; margin: -10px; }   /* a thumb-sized target around the words */
 .week-bar .theme-toggle { grid-column: 3; justify-self: end; }
 

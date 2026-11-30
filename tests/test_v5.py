@@ -325,6 +325,33 @@ with sync_playwright() as pw:
               len(set(wb.evaluate("() => [...document.querySelectorAll('.theme-toggle')].map(t => t.getAttribute('aria-label'))"))) == 1)
         wb.close()
 
+    # ---------------- the bar stays put from the archive into a week and back ----------------
+    HAND = """(act) => new Promise(res => { const out = [], t0 = performance.now();
+      const vis = (el) => { const cs = getComputedStyle(el), r = el.getBoundingClientRect(); return cs.visibility === 'visible' && +cs.opacity > 0.02 && r.bottom > 0; };
+      const ic = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; };
+      const f = () => { const sv = vis(document.getElementById('slimbar')), wv = vis(document.getElementById('weekBar'));
+        out.push({t: Math.round(performance.now() - t0), slim: sv, week: wv, icon: sv ? ic('#slimbar .theme-toggle') : wv ? ic('#weekBar .theme-toggle') : null,
+                  frost: +getComputedStyle(sv ? document.getElementById('slimbar') : document.getElementById('weekBar'), '::before').opacity});
+        if (performance.now() - t0 < 700) requestAnimationFrame(f); else res(out); };
+      requestAnimationFrame(f); eval(act); })"""
+    for w, h, mob in ((1440, 900, False), (390, 760, True)):
+        tag = "desktop" if not mob else "phone"
+        hp = br.new_page(viewport={"width": w, "height": h}, is_mobile=mob, has_touch=mob)
+        hp.goto(B + "/v5/", wait_until="load"); hp.wait_for_timeout(800)
+        hp.evaluate("() => scrollTo(0, 3000)"); hp.wait_for_timeout(300); hp.evaluate("() => scrollTo(0, 2900)"); hp.wait_for_timeout(400)
+        hp.evaluate("() => { window.__pick = [...document.querySelectorAll('.fg-cell img')].find(i => { const r = i.getBoundingClientRect(); return r.top > 200 && r.bottom < innerHeight - 50; }); }")
+        icon0 = hp.evaluate("() => { const r = document.querySelector('#slimbar .theme-toggle').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }")
+        tr = hp.evaluate(HAND, "window.__pick.click()")
+        check(tag + ": opening a week while the archive's bar shows, a bar is on screen in every frame",
+              all(r["slim"] or r["week"] for r in tr) and tr[-1]["week"], [(r["t"], r["slim"], r["week"]) for r in tr[:4]])
+        check(tag + ": with the theme icon held in exactly the same place, frosted throughout",
+              all(r["icon"] == icon0 and r["frost"] > 0.95 for r in tr if r["icon"]), (icon0, tr[:3]))
+        hp.wait_for_timeout(400)
+        tr = hp.evaluate(HAND, "document.getElementById('postBack').click()")
+        check(tag + ": and back again on leaving, without a gap", all(r["slim"] or r["week"] for r in tr) and tr[-1]["slim"] and not tr[-1]["week"],
+              [(r["t"], r["slim"], r["week"]) for r in tr[:4]])
+        hp.close()
+
     # ---------------- the keyboard in the grid ----------------
     kb = br.new_page(viewport={"width": 1440, "height": 900})
     kb.goto(B + "/v5/", wait_until="load"); kb.wait_for_timeout(800)
