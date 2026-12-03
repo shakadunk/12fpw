@@ -1,5 +1,5 @@
-/* V5-FINAL (hidden preview at /v5-final/): V5 rewritten clean, same look and feel. Self-contained.
-   The archive is V2's page; a week opens in place over it, zooming out of the photo you touched. */
+/* The site (12fpw.com): the archive is the home page; a week opens in place over it,
+   zooming out of the photo you touched. Self-contained. */
 
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -40,6 +40,11 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 .theme-toggle { grid-column: 3; justify-self: end; }
 .site-name { color: var(--fg); white-space: nowrap; }
 .site-name .short { display: none; }
+
+/* The newsletter in a few lines, under the header, for first-time visitors. Sentence case, a size up. */
+.intro { margin: 2px 0 22px; padding: 0 var(--pad); text-align: center; font-size: 13px; line-height: 1.5; letter-spacing: .015em; color: var(--mute); text-wrap: balance; }
+.intro a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.intro a:hover, .intro a:focus-visible { color: var(--fg); }
 
 .theme-toggle, .slim-top, .year-btn, .years button, .fg-label, .post-back, .post-step {
   font: inherit; letter-spacing: inherit; text-transform: inherit;
@@ -272,21 +277,6 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 .post-fly { position: fixed; z-index: 400; display: block; pointer-events: none; transform-origin: 0 0; will-change: transform; }
 .post-fly.on-page { position: absolute; }
 
-.v5-badge {
-  position: fixed;
-  bottom: 14px;
-  left: 14px;
-  z-index: 200;
-  padding: 3px 7px;
-  font-size: 9px;
-  letter-spacing: .08em;
-  color: var(--mute);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  opacity: .45;
-  pointer-events: none;
-}
 
 @media (max-width: 719px) {
   .site-name .long { display: none; }
@@ -294,7 +284,6 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
   .site-head { padding: 14px var(--pad); }
   .col { padding: 56px 14px 48px; }
   .post-stack { gap: 14px; }
-  .v5-badge { bottom: 10px; left: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

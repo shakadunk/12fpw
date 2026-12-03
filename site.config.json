@@ -1,8 +1,8 @@
 {
   "name": "12 Frames Per Week",
   "short": "12FPW",
-  "blurb": "Twelve images, once a week.",
-  "siteUrl": "",
+  "blurb": "A weekly newsletter project by Shaka Dendy. 12 images and a few thoughts in your inbox every week.",
+  "siteUrl": "https://12fpw.com",
   "defaultView": "grid",
   "subscribeAction": ""
 }

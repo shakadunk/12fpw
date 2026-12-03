@@ -11,7 +11,7 @@ os.makedirs(shots, exist_ok=True)
 srv = subprocess.Popen(["node", "scripts/serve.mjs"], cwd=proj, env={**os.environ, "PORT": "3279"}, stdout=subprocess.DEVNULL)
 time.sleep(1)
 B = "http://localhost:3279"
-PAGE = os.environ.get("V5_PAGE", "/v5/")   # V5_PAGE=/v5-final/ runs the same checks on the rewrite
+PAGE = os.environ.get("V5_PAGE", "/")   # the archive is the home page
 res = []
 def check(name, cond, extra=""):
     res.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
@@ -357,7 +357,7 @@ with sync_playwright() as pw:
     kb = br.new_page(viewport={"width": 1440, "height": 900})
     kb.goto(B + PAGE, wait_until="load"); kb.wait_for_timeout(800)
     AT = """() => { const a = document.activeElement; return a.dataset && a.dataset.k ? a.dataset.k + (a.dataset.n ? '#' + a.dataset.n : ' label') : (a.id || a.tagName); }"""
-    for _ in range(3): kb.keyboard.press("Tab")
+    for _ in range(4): kb.keyboard.press("Tab")   # YEAR, theme, Join the list, then the first week
     check("keyboard: Tab goes week to week, not through every photo", kb.evaluate(AT) == "2024-9 label", kb.evaluate(AT))
     walk = []
     for key in ("ArrowRight", "ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"):
@@ -372,7 +372,7 @@ with sync_playwright() as pw:
     kb.close()
     kp = br.new_page(viewport={"width": 390, "height": 844})
     kp.goto(B + PAGE, wait_until="load"); kp.wait_for_timeout(800)
-    for _ in range(3): kp.keyboard.press("Tab")
+    for _ in range(4): kp.keyboard.press("Tab")
     for key in ("ArrowRight", "ArrowDown"): kp.keyboard.press(key)
     check("keyboard, 3 across: down goes to the photo below in the same week", kp.evaluate(AT) == "2024-9#4", kp.evaluate(AT))
     kp.close()
