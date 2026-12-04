@@ -67,7 +67,7 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 .join-msg { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--mute); text-wrap: balance; }
 .join-msg:empty { display: none; }
 .join-msg span { display: block; }   /* thank-you: one sentence per line */
-.join-card.done .join-row { display: none; }
+.join-card.done .join-row, .join-card.done .join-x { display: none; }   /* the thank-you is just the words */
 .join-card.done { padding-top: 34px; padding-bottom: 28px; }
 .join-card.done .join-msg { margin: 0; color: var(--fg); }
 
