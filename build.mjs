@@ -196,10 +196,8 @@ ${yearPick}
 <span><a href="/subscribe/" data-join>Join the list</a></span></p>
 
 <div class="join" id="join" hidden>
-  <form class="join-card" id="joinForm" role="dialog" aria-modal="true" aria-labelledby="joinTitle" novalidate>
+  <form class="join-card" id="joinForm" role="dialog" aria-modal="true" aria-label="Join the list" novalidate>
     <button type="button" class="join-x" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
-    <p class="join-title" id="joinTitle">Join the list</p>
-    <p class="join-sub">Twelve images and a few thoughts in your inbox every week. No ads, no spam.</p>
     <div class="join-row">
       <input type="email" name="email" placeholder="Email address" autocomplete="email" inputmode="email" aria-label="Email address" required>
       <button type="submit">Subscribe</button>

@@ -46,8 +46,8 @@
       if (!r.ok) throw new Error(r.status);
       try { localStorage.setItem('fpw-joined', '1'); } catch (_) {}
       form.classList.add('done'); input.value = '';
-      msg.textContent = 'Thank you. Check your inbox.';
-      closing = setTimeout(close, 1600);
+      msg.innerHTML = '<span>Thank you for subscribing.</span> <span>A confirmation has been sent to your inbox.</span>';
+      closing = setTimeout(close, 2800);   // long enough to read, then it fades
     } catch (_) {
       btn.disabled = false;
       msg.textContent = 'Something went wrong. Please try again in a moment.';
