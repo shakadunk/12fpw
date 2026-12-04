@@ -111,7 +111,7 @@ const shareMeta = ({ title, desc, url, image }) => [
 ].filter(Boolean).join('\n');
 
 // The newsletter in a line, for first-time visitors (the header line on the home page, and link previews).
-const INTRO = 'A weekly newsletter project by Shaka Dendy. 12 images and a few thoughts in your inbox every week.';
+const INTRO = 'A weekly newsletter project by Shaka Dendy. Twelve images and a few thoughts in your inbox every week.';
 
 // ---------- the home page: the archive ----------
 // Every week in a grid; touch a photo and its week opens in place, zooming out of the thumbnail.
@@ -190,10 +190,23 @@ ${yearPick}
   <span class="site-name"><span class="long">${esc(cfg.name)}</span><span class="short">${esc(cfg.short || cfg.name)}</span></span>
   ${themeToggle}
 </header>
-<p class="intro">A weekly newsletter project by Shaka Dendy.<br>
-12 images and a few thoughts in your inbox every week.<br>
-No ads, no spam, just beauty.<br>
-<a href="/subscribe/">Join the list</a></p>
+<p class="intro"><span>A weekly newsletter project by Shaka Dendy.</span>
+<span>Twelve images and a few thoughts in your inbox every week.</span>
+<span>No ads, no spam, just beauty.</span>
+<span><a href="/subscribe/" data-join>Join the list</a></span></p>
+
+<div class="join" id="join" hidden>
+  <form class="join-card" id="joinForm" role="dialog" aria-modal="true" aria-labelledby="joinTitle" novalidate>
+    <button type="button" class="join-x" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+    <p class="join-title" id="joinTitle">Join the list</p>
+    <p class="join-sub">Twelve images and a few thoughts in your inbox every week. No ads, no spam.</p>
+    <div class="join-row">
+      <input type="email" name="email" placeholder="Email address" autocomplete="email" inputmode="email" aria-label="Email address" required>
+      <button type="submit">Subscribe</button>
+    </div>
+    <p class="join-msg" aria-live="polite"></p>
+  </form>
+</div>
 
 <div class="bar slimbar" id="slimbar">
 ${yearPick}
@@ -225,6 +238,7 @@ ${years.map(yearBlock).join('\n')}
 
 <script type="application/json" id="weeks">${JSON.stringify(manifest).replace(/</g, '\\u003c')}</script>
 <script src="/v5-final.js" defer></script>
+<script src="/join.js" defer></script>
 </body>
 </html>
 `;

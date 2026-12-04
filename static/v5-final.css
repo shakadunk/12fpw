@@ -43,8 +43,31 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 
 /* The newsletter in a few lines, under the header, for first-time visitors. Sentence case, a size up. */
 .intro { margin: 2px 0 22px; padding: 0 var(--pad); text-align: center; font-size: 13px; line-height: 1.5; letter-spacing: .015em; color: var(--mute); text-wrap: balance; }
+.intro span { display: block; text-wrap: balance; }   /* each line balanced on its own, so no word is left alone */
 .intro a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .intro a:hover, .intro a:focus-visible { color: var(--fg); }
+
+/* Join the list: a frosted card in the middle of the screen, nothing dimmed behind it. */
+.join { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: var(--pad); opacity: 0; transition: opacity .2s ease; }
+.join[hidden] { display: none; }
+.join.on { opacity: 1; }
+.join-card { position: relative; width: min(360px, 100%); padding: 28px 24px 22px; text-align: center; color: var(--text);
+  background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  border: 1px solid var(--line); box-shadow: 0 10px 40px rgba(0,0,0,.18); transform: translateY(6px); transition: transform .2s ease; }
+.join.on .join-card { transform: none; }
+.join-x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; padding: 8px; border: 0; background: none; color: var(--mute); cursor: pointer; }
+.join-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.join-x:hover, .join-x:focus-visible { color: var(--fg); }
+.join-title { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); }
+.join-sub { margin: 0 0 18px; font-size: 13px; line-height: 1.5; color: var(--mute); text-wrap: balance; }
+.join-row { display: flex; gap: 8px; }
+.join-row input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; font: inherit; font-size: 16px; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 0; }
+.join-row input:focus { outline: none; border-color: var(--mute); }
+.join-row button { height: 36px; padding: 0 14px; font: inherit; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--bg); background: var(--fg); border: 0; cursor: pointer; }
+.join-row button:disabled { opacity: .5; cursor: default; }
+.join-msg { min-height: 1.5em; margin: 12px 0 0; font-size: 13px; color: var(--mute); }
+.join-card.done .join-row { visibility: hidden; height: 0; overflow: hidden; }
+.join-card.done .join-msg { margin-top: 0; color: var(--fg); }
 
 .theme-toggle, .slim-top, .year-btn, .years button, .fg-label, .post-back, .post-step {
   font: inherit; letter-spacing: inherit; text-transform: inherit;
