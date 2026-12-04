@@ -41,7 +41,8 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'That doesn’t look like an email address.'; input.focus(); return; }
     btn.disabled = true; msg.textContent = '';
     try {
-      const r = await fetch('/api/subscribe/', {   // trailing slash: the site adds one to every address method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+      // Trailing slash: the site adds one to every address, so this skips a redirect.
+      const r = await fetch('/api/subscribe/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
       if (!r.ok) throw new Error(r.status);
       try { localStorage.setItem('fpw-joined', '1'); } catch (_) {}
       form.classList.add('done'); input.value = '';
