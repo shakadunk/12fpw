@@ -200,6 +200,7 @@ ${yearPick}
     <button type="button" class="join-x" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
     <div class="join-row">
       <input type="email" name="email" placeholder="Email address" autocomplete="email" inputmode="email" aria-label="Email address" required>
+      <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       <button type="submit">Subscribe</button>
     </div>
     <p class="join-msg" aria-live="polite"></p>

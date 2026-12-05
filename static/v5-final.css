@@ -67,6 +67,7 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 .join-row button:disabled { opacity: .5; cursor: default; }
 .join-msg { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--mute); text-wrap: balance; }
 .join-msg:empty { display: none; }
+.join .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }   /* only bots fill this in */
 .join-msg span { display: block; }   /* thank-you: one sentence per line */
 .join-card.done .join-row, .join-card.done .join-x { display: none; }   /* the thank-you is just the words */
 .join-card.done { padding-top: 34px; padding-bottom: 28px; }
