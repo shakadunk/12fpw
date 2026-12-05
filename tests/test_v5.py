@@ -60,7 +60,7 @@ with sync_playwright() as pw:
     check("photos shown whole, never cropped", g["fit"] == "contain", g["fit"])
     check("and sitting inside their square", g["insideCell"], g)
     check("the header is in the flow, so it scrolls away", g["headStatic"] == "static", g["headStatic"])
-    check("the grid starts at the top: no blank landing to scroll past", g["archTop"] < 200, g["archTop"])
+    check("the grid starts near the top (header + intro line), no blank landing to scroll past", g["archTop"] < 300, g["archTop"])   # V3/V4 landing was ~65vh
     check("no hover preview layer exists at all", g["noPreview"])
 
     # The title is centred on the screen, not in whatever gap the toggle and the years leave between them
