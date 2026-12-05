@@ -193,7 +193,7 @@ ${yearPick}
 <p class="intro"><span>A weekly newsletter project by Shaka Dendy.</span>
 <span>Twelve images and a few thoughts in your inbox every week.</span>
 <span>No ads, no spam, just beauty.</span>
-<span><a href="/subscribe/" data-join>Join the list</a></span></p>
+<span class="intro-join"><a href="/subscribe/" data-join>Join the list</a></span></p>
 
 <div class="join" id="join" hidden>
   <form class="join-card" id="joinForm" role="dialog" aria-modal="true" aria-label="Join the list" novalidate>

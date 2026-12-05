@@ -44,6 +44,7 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 /* The newsletter in a few lines, under the header, for first-time visitors. Sentence case, a size up. */
 .intro { margin: 2px 0 22px; padding: 0 var(--pad); text-align: center; font-size: 13px; line-height: 1.5; letter-spacing: .015em; color: var(--mute); text-wrap: balance; }
 .intro span { display: block; text-wrap: balance; }   /* each line balanced on its own, so no word is left alone */
+.intro .intro-join { margin-top: 1.5em; }   /* a blank line before Join the list */
 .intro a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .intro a:hover, .intro a:focus-visible { color: var(--fg); }
 
