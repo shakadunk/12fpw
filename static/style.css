@@ -8,7 +8,7 @@
   --ph: #111;
   --pad: clamp(16px, 3vw, 40px);
   --gap: 3px;
-  --font: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
   color-scheme: dark;
 }
 [data-theme="light"] {
