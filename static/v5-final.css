@@ -180,7 +180,11 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 /* Spacing is padding on each week, so the weeks tile the page with no gaps for the zoom's place-keeping
    to fall into. Photos float whole at 90% of their square. */
 .fullgrid { display: flex; flex-direction: column; padding: 0 var(--pad) 72px; }
-.fg-week { padding-bottom: 16px; }
+.fg-week { padding-bottom: 14px; }
+/* Phones: a faint hairline between weeks, as wide as the photos, with the same space above it (from the photos)
+   as below it (to the next week's label). None above the first week. */
+.fg-week::before { content: ""; display: block; height: .5px; margin: 0 calc((100% - 4px) / 60) 18px; background: var(--mute); opacity: .55; }
+.fullgrid > .fg-year:first-of-type .fg-week:first-child::before { display: none; }
 .fg-sticky { display: none; }
 .fg-label {
   display: block;
@@ -224,6 +228,7 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
     color: var(--mute);
   }
   .fg-weeks { grid-column: 2; min-width: 0; }
+  .fg-week::before { display: none; }   /* desktop: one row per week, no line */
   .fg-week { display: grid; grid-template-columns: 16px 1fr; gap: 0 12px; align-items: start; padding-bottom: 14px; }
   .fg-label { padding-top: 2px; margin: 0; }
   .fg-yr, .fg-wk, .fg-text { display: none; }   /* the year has its column; one line per week has no room for writing */

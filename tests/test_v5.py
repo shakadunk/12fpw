@@ -339,7 +339,9 @@ with sync_playwright() as pw:
         tag = "desktop" if not mob else "phone"
         hp = br.new_page(viewport={"width": w, "height": h}, is_mobile=mob, has_touch=mob)
         hp.goto(B + PAGE, wait_until="load"); hp.wait_for_timeout(800)
-        hp.evaluate("() => scrollTo(0, 3000)"); hp.wait_for_timeout(300); hp.evaluate("() => scrollTo(0, 2900)"); hp.wait_for_timeout(400)
+        # Scroll down, then up a little (so the archive's bar shows), landing with a photo mid-screen, not a week's writing.
+        T = hp.evaluate("() => { const i = [...document.querySelectorAll('.fg-cell img')].find(i => i.getBoundingClientRect().top + scrollY > 3200); return Math.round(i.getBoundingClientRect().top + scrollY - innerHeight / 2); }")
+        hp.evaluate(f"() => scrollTo(0, {T + 100})"); hp.wait_for_timeout(300); hp.evaluate(f"() => scrollTo(0, {T})"); hp.wait_for_timeout(400)
         hp.evaluate("() => { window.__pick = [...document.querySelectorAll('.fg-cell img')].find(i => { const r = i.getBoundingClientRect(); return r.top > 200 && r.bottom < innerHeight - 50; }); }")
         icon0 = hp.evaluate("() => { const r = document.querySelector('#slimbar .theme-toggle').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }")
         tr = hp.evaluate(HAND, "window.__pick.click()")
@@ -572,9 +574,17 @@ with sync_playwright() as pw:
       r.setStart(b, 0); r.setEndAfter(l.querySelector('.fg-yr')); const ink = r.getBoundingClientRect();
       const lb = l.getBoundingClientRect(), above = prev.querySelector('.fg-row').getBoundingClientRect().bottom;
       const next = (w.querySelector('.fg-text') || w.querySelector('.fg-row')).getBoundingClientRect().top;
-      return {off: Math.abs((ink.left + ink.width / 2) - innerWidth / 2), above: lb.top - above, below: next - lb.bottom}; }""")
+      const cell = prev.querySelector('.fg-cell:last-child').getBoundingClientRect(), photoBottom = cell.bottom - cell.height * 0.05;
+      const wt = w.getBoundingClientRect().top, line = getComputedStyle(w, '::before'), cap = ink.top + (ink.height - 11 * 0.72) / 2;
+      const first = getComputedStyle(prev, '::before').display;
+      return {off: Math.abs((ink.left + ink.width / 2) - innerWidth / 2), lineShown: line.display !== 'none', lineColour: line.backgroundColor, lineOpacity: line.opacity,
+              lineWidth: parseFloat(line.width), photosWidth: prev.querySelector('.fg-row').getBoundingClientRect().width,
+              toLine: wt - photoBottom, fromLine: cap - (wt + parseFloat(line.height)), firstWeekLine: first}; }""")
     check("phone: the week and year are centred across the screen", cl["off"] <= 2, cl)
-    check("phone: and centred between the week before and its own", abs(cl["above"] - cl["below"]) <= 1, cl)
+    check("phone: a faint grey hairline between weeks (the year's grey, half strength), none above the first week",
+          cl["lineShown"] and cl["firstWeekLine"] == "none" and float(cl["lineOpacity"]) < 0.7, cl)
+    check("phone: the line spans the photos, not the page edge to edge", cl["photosWidth"] * 0.94 < cl["lineWidth"] < cl["photosWidth"], cl)
+    check("phone: as much space from the photos to the line as from the line to the next week's label", abs(cl["toLine"] - cl["fromLine"]) <= 1.5, cl)
     ph.screenshot(path=os.path.join(shots, "v5-phone-landing.png"))
     ph.mouse.wheel(0, 1500); ph.wait_for_timeout(500)
     ph.evaluate("() => scrollBy(0, -200)"); ph.wait_for_timeout(600)
