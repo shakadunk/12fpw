@@ -49,7 +49,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 // Colourless on purpose (follows each reader's light/dark mail setting), like the newsletter.
 export function confirmEmail(link) {
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5">
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5">
 <p style="margin:0 0 20px;letter-spacing:.08em;text-transform:uppercase;font-size:12px">12 Frames Per Week</p>
 <p style="margin:0 0 20px">Confirm your email and you're on the list: twelve images and a few thoughts in your inbox every week.</p>
 <p style="margin:0 0 28px"><a href="${esc(link)}">Confirm my subscription</a></p>

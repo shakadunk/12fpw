@@ -5,7 +5,7 @@
 
 :root {
   --bg: #000; --fg: #fff; --text: #f0f0f0; --mute: #8a8a8a; --line: #333; --ph: #111;
-  --font: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
   --pad: clamp(16px, 3vw, 40px);
   --bar-tint: rgba(0, 0, 0, .26);
   --ease-open: cubic-bezier(.4, 0, .2, 1);
