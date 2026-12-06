@@ -81,6 +81,8 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 }
 .theme-toggle:hover, .slim-top:hover, .year-btn:hover, .years button:hover, .post-back:hover, .post-step:hover,
 .years button.active, .year-btn[aria-expanded="true"] { color: var(--fg); }
+/* The page header: YEAR and the theme toggle in the title's colour (black in light, white in dark). The bars keep grey. */
+.site-head .year-btn, .site-head .theme-toggle { color: var(--fg); }
 
 /* The bars that come and go: the archive's scroll-up bar and the week's bar. A frosted band whose blur
    stays solid as far below the words as above them, then feathers out below the bar with no hard line. */
@@ -180,7 +182,11 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 /* Spacing is padding on each week, so the weeks tile the page with no gaps for the zoom's place-keeping
    to fall into. Photos float whole at 90% of their square. */
 .fullgrid { display: flex; flex-direction: column; padding: 0 var(--pad) 72px; }
-.fg-week { padding-bottom: 16px; }
+.fg-week { padding-bottom: 14px; }
+/* Phones: a faint hairline between weeks, as wide as the photos, with the same space above it (from the photos)
+   as below it (to the next week's label). None above the first week. */
+.fg-week::before { content: ""; display: block; height: .5px; margin: 0 calc((100% - 4px) / 60) 18px; background: var(--mute); opacity: .55; }
+.fullgrid > .fg-year:first-of-type .fg-week:first-child::before { display: none; }
 .fg-sticky { display: none; }
 .fg-label {
   display: block;
@@ -224,6 +230,7 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
     color: var(--mute);
   }
   .fg-weeks { grid-column: 2; min-width: 0; }
+  .fg-week::before { display: none; }   /* desktop: one row per week, no line */
   .fg-week { display: grid; grid-template-columns: 16px 1fr; gap: 0 12px; align-items: start; padding-bottom: 14px; }
   .fg-label { padding-top: 2px; margin: 0; }
   .fg-yr, .fg-wk, .fg-text { display: none; }   /* the year has its column; one line per week has no room for writing */
