@@ -86,6 +86,13 @@ const paragraphs = (text) => text.split(/\n{2,}/).filter(Boolean).map((p) => {
 // Each image links to a Google reverse-image search (Google Lens) of that image, so viewers can trace where it came from.
 // It needs the image's public address, so it only appears once the site's address is known (see siteUrl above).
 const lensUrl = (imgUrl) => `https://lens.google.com/uploadbyurl?url=${encodeURIComponent(imgUrl)}`;
+
+// Which copy of a photo each place uses. The untouched original is used only when no smaller copy was
+// made (it was already small), so most originals never reach the site (see "run" below).
+const bigFile = (im) => (im.l || im.m || im).file;      // desktop: the week view, Lens links
+const smallFile = (im) => (im.m || im.l || im).file;    // phones, link previews
+const gridFiles = (im) => (im.g ? [im.g.file, im.g2.file] : [im.thumb || im.file]);
+const usedFiles = (im) => new Set([bigFile(im), smallFile(im), ...gridFiles(im)]);
 const weekLabel = (p) => `Week ${p.week}`;
 
 // Sun (a small circle, eight rays) switches to light; moon (a larger plain circle) to dark. Each ray runs
@@ -124,7 +131,7 @@ function homePage(posts) {
   const manifest = Object.fromEntries(posts.map((p) => [key(p), {
     t: p.text ? paragraphs(p.text) : '',
     i: p.images.map((im) => {
-      const big = (im.l || im.m || im).file, small = (im.m || im.l || im).file;
+      const big = bigFile(im), small = smallFile(im);
       const e = { u: p.url + big, w: im.w || 0, h: im.h || 0 };
       if (small !== big) e.s = p.url + small;
       const href = im.href ? im.href : im.href === false ? null : cfg.siteUrl && p.lens ? lensUrl(cfg.siteUrl + p.url + big) : null;
@@ -345,7 +352,7 @@ function weekPage(p) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
-${shareMeta({ title, desc, url: p.url, image: p.url + (h.m || h.l || h).file })}
+${shareMeta({ title, desc, url: p.url, image: p.url + smallFile(h) })}
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -373,12 +380,18 @@ const posts = loadPosts();
 const seen = new Set();
 for (const p of posts) { if (seen.has(p.url)) console.warn(`! duplicate post URL ${p.url}`); seen.add(p.url); }
 
+let copied = 0;   // bytes of photos put in the site
 write('index.html', homePage(posts));   // the archive is the home page
 write('post/index.html', composePage(posts));   // private weekly posting page
 posts.forEach((p) => {
   write(`${p.url.slice(1)}index.html`, weekPage(p));
-  for (const f of fs.readdirSync(p.dir)) {
-    if (/\.(jpe?g|png|webp|gif|avif)$/i.test(f)) fs.copyFileSync(path.join(p.dir, f), path.join(dist, p.url.slice(1), f));
+  // Only the copies the pages use. Originals stay in issues/ (the backup) and are left out of the
+  // site unless one is the only copy, which keeps every deployment small.
+  const files = new Set(p.images.flatMap((im) => [...usedFiles(im)]));
+  for (const f of files) {
+    const src = path.join(p.dir, f);
+    if (fs.existsSync(src)) { copied += fs.statSync(src).size; fs.copyFileSync(src, path.join(dist, p.url.slice(1), f)); }
+    else console.warn(`! ${p.slug}: missing ${f}`);
   }
 });
 write('404.html', notFoundPage());
@@ -388,5 +401,5 @@ if (cfg.siteUrl) {
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(abs(u))}</loc></url>`).join('\n')}\n</urlset>\n`);
 }
 
-console.log(`Built ${posts.length} post${posts.length === 1 ? '' : 's'}, ${posts.reduce((a, p) => a + p.images.length, 0)} images → dist/`);
+console.log(`Built ${posts.length} post${posts.length === 1 ? '' : 's'}, ${posts.reduce((a, p) => a + p.images.length, 0)} images (${(copied / 1e6).toFixed(0)} MB of photo files) → dist/`);
 
