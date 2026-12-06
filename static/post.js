@@ -75,4 +75,19 @@
   addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) add(e.dataTransfer.files); });
 
   render();
+
+  // Test email: one archive week, as the newsletter, to Shaka only (the function fixes the address)
+  const testBtn = $('sendTest'), testStatus = $('testStatus');
+  testBtn.addEventListener('click', async () => {
+    testBtn.disabled = true;
+    testStatus.textContent = 'Sending…';
+    try {
+      const r = await fetch('/api/post/test-email/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ week: $('testWeek').value }) });
+      const d = await r.json().catch(() => ({}));
+      testStatus.textContent = r.ok ? `Sent to ${d.to}. Check your inbox (and spam, the first time).`
+        : r.status === 401 ? 'Signed out. Reload the page and enter the password.'
+        : `Didn't send (${d.error || r.status}${d.detail ? ': ' + d.detail : ''}).`;
+    } catch (_) { testStatus.textContent = "Didn't send: no connection."; }
+    testBtn.disabled = false;
+  });
 })();

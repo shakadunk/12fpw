@@ -26,6 +26,12 @@ textarea { display: block; width: 100%; font-size: 15px; line-height: 1.7; resiz
 .publish:disabled { color: var(--mute); border-color: var(--line); cursor: default; }
 @media (min-width: 720px) { .slots { grid-template-columns: repeat(6, 1fr); } }
 
+/* test email */
+.test { margin-top: 56px; padding-top: 24px; border-top: .5px solid var(--line); }
+.test .hint { margin: 0 0 14px; }
+.test-row { display: flex; align-items: center; gap: 18px; margin-bottom: 12px; }
+.test select { font: inherit; font-size: 13px; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 4px 0; }
+
 /* the 404 */
 .lost { max-width: 680px; margin: 0 auto; padding: 14vh 20px 96px; }
 .lost h1 { margin-bottom: 28px; font-size: clamp(40px, 8vw, 72px); font-weight: 400; letter-spacing: -.02em; line-height: 1.05; color: var(--fg); }
