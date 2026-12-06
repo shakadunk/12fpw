@@ -568,6 +568,8 @@ with sync_playwright() as pw:
     check("phone: square cells, photos still shown whole", m["square"] and m["fit"] == "contain", m)
     check("phone: each week reads Week, number, year", m["label"].upper() == "WEEK 9 2024", m["label"])
     check("phone: the title shortens", m["name"] == "12FPW", m["name"])
+    hc = ph.evaluate("() => ['.site-head .year-btn', '.site-head .site-name', '.site-head .theme-toggle'].map(s => getComputedStyle(document.querySelector(s)).color)")
+    check("phone: YEAR and the theme toggle are the title's colour", len(set(hc)) == 1, hc)
     check("phone: no sideways scrolling at 390", not m["overflow"])
     cl = ph.evaluate("""() => { const w = document.querySelectorAll('.fg-week')[1], prev = document.querySelectorAll('.fg-week')[0];
       const l = w.querySelector('.fg-label'), b = l.querySelector('b'), r = document.createRange();

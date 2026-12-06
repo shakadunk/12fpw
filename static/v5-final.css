@@ -81,6 +81,8 @@ body { min-height: 100%; font-family: var(--font); background: var(--bg); color:
 }
 .theme-toggle:hover, .slim-top:hover, .year-btn:hover, .years button:hover, .post-back:hover, .post-step:hover,
 .years button.active, .year-btn[aria-expanded="true"] { color: var(--fg); }
+/* The page header: YEAR and the theme toggle in the title's colour (black in light, white in dark). The bars keep grey. */
+.site-head .year-btn, .site-head .theme-toggle { color: var(--fg); }
 
 /* The bars that come and go: the archive's scroll-up bar and the week's bar. A frosted band whose blur
    stays solid as far below the words as above them, then feathers out below the bar with no hard line. */
