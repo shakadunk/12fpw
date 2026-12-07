@@ -329,6 +329,15 @@ d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: lig
   <ol class="slots" id="slots"></ol>
   <p class="status" id="status" role="status"></p>
   <button type="button" class="publish" id="publish" disabled>PUBLISH</button>
+  <section class="test">
+    <div class="field"><label for="testWeek">Test email</label></div>
+    <p class="hint">Sends a week from the archive, laid out as the newsletter, to shakadendy@gmail.com only. Nobody else gets it.</p>
+    <div class="test-row">
+      <select id="testWeek">${posts.map((p) => `<option value="${p.year}-${p.week}">Week ${p.week} ${p.year}</option>`).join('')}</select>
+      <button type="button" class="publish" id="sendTest">SEND ME A TEST</button>
+    </div>
+    <p class="status" id="testStatus" role="status"></p>
+  </section>
 </main>
 <script src="/theme.js" defer></script>
 <script src="/post.js" defer></script>
