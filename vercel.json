@@ -140,5 +140,11 @@
       "path": "/api/release/",
       "schedule": "2 23 * * *"
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/post/:action/",
+      "destination": "/api/postaction/?action=:action"
+    }
   ]
 }

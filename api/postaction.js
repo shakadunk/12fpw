@@ -1,14 +1,14 @@
 // Every /api/post/<action>/ address, in one function (Vercel's free plan allows 12 functions per deployment).
-// The actions live in api/_actions/. The middleware keeps all of them, except login, behind the /post/ password.
-import login from '../_actions/login.js';
-import testEmail from '../_actions/test-email.js';
-import upload from '../_actions/upload.js';
-import save from '../_actions/save.js';
-import queue from '../_actions/queue.js';
-import preview from '../_actions/preview.js';
-import send from '../_actions/send.js';
-import cancel from '../_actions/cancel.js';
-import discard from '../_actions/discard.js';
+// vercel.json rewrites /api/post/<action>/ here. The actions live in api/_actions/; each checks the /post/ password itself.
+import login from './_actions/login.js';
+import testEmail from './_actions/test-email.js';
+import upload from './_actions/upload.js';
+import save from './_actions/save.js';
+import queue from './_actions/queue.js';
+import preview from './_actions/preview.js';
+import send from './_actions/send.js';
+import cancel from './_actions/cancel.js';
+import discard from './_actions/discard.js';
 
 const actions = { login, 'test-email': testEmail, upload, save, queue, preview, send, cancel, discard };
 
