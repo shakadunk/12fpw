@@ -359,8 +359,8 @@ d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: lig
     <ol class="slots" id="slots"></ol>
     <label class="choice"><input type="checkbox" id="own"> My own photos (no image-search links on the site)</label>
     <p class="status" id="status" role="status"></p>
-    <button type="button" class="publish" id="publish" disabled>SAVE AND SEND ME A TEST</button>
-    <p class="hint">Saves the week as a draft (not on the site yet) and emails the test to you only.</p>
+    <button type="button" class="publish" id="publish" disabled>SAVE</button>
+    <p class="hint">Saves the week as a draft. It isn't on the site and goes to nobody until you schedule or send it.</p>
   </section>
 </main>
 <script type="application/json" id="known">${JSON.stringify(known)}</script>

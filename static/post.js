@@ -1,5 +1,5 @@
 /* The weekly posting page (/post/).
-   1. Write the week, drop in 12 photos (drag to reorder), press SAVE AND SEND ME A TEST.
+   1. Write the week, drop in 12 photos (drag to reorder), press SAVE.
       The browser makes each photo's copies (desktop up to 2000px, phone 1200px, grid 240px and 480px),
       uploads them, and saves the week as a draft. Once the site has it (a minute or two), the test email
       goes to Shaka only.
@@ -248,11 +248,10 @@
       let dots = 0;
       say(status, 'Saved as a draft. Waiting for the site to pick it up (usually a minute or two)…');
       const live = await waitForSite(r.data.sha, () => say(status, `Saved as a draft. Waiting for the site to pick it up (usually a minute or two)${'.'.repeat(1 + (dots++ % 3))}`));
-      if (!live) say(status, "Saved as a draft, but the site is slow to update. Wait a minute, then open the week below and send the test.");
+      if (!live) say(status, 'Saved as a draft, but the site is slow to update. Wait a minute, then open the week under "In progress".');
       else {
         say(status, '');
-        openWeek(slug);
-        await sendTest(slug, $('issueStatus'));
+        openWeek(slug, 'Saved. Check the email below, then schedule it. A test copy comes to your inbox as soon as it’s scheduled.');
       }
     } catch (e) {
       say(status, e.message || String(e));
@@ -347,7 +346,12 @@
     hideConfirm();
     if (!r.ok) return panelSay(why(r));
     await loadQueue();
-    if (kind === 'later') return openWeek(slug, `Done. It goes to the list ${whenText(r.data.sendAt)} and shows up on the site after that.`);
+    if (kind === 'later') {
+      // Scheduling sends Shaka a test copy straight away (Shaka, Dec 13)
+      openWeek(slug, `Scheduled for ${whenText(r.data.sendAt)}. Sending a test copy to your inbox…`);
+      const t = await post('/api/post/test-email/', { slug });
+      return panelSay(`Scheduled for ${whenText(r.data.sendAt)}. ${t.ok ? `A test copy went to ${t.data.to}.` : `The test copy didn't send (${why(t)}); use "Send me another test".`} It goes to the list then and shows up on the site after that.`);
+    }
     if (kind === 'cancel') return openWeek(slug, 'Cancelled. It’s a draft again: schedule it, send it now, or go back to the writing to change it and save again.');
     closePanel();
     picked = false; defaultWeek();
