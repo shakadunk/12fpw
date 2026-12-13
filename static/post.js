@@ -1,21 +1,85 @@
-/* The weekly posting page: 12 photo slots in order, drag to reorder. Publishing is not connected yet. */
+/* The weekly posting page (/post/).
+   1. Write the week, drop in 12 photos (drag to reorder), press SAVE AND SEND ME A TEST.
+      The browser makes each photo's copies (desktop up to 2000px, phone 1200px, grid 240px and 480px),
+      uploads them, and saves the week as a draft. Once the site has it (a minute or two), the test email
+      goes to Shaka only.
+   2. Look at the preview and the test, then Schedule (next Saturday 11:00 am Eastern is filled in) or Send now.
+      Both ask once more before anything reaches the list. A scheduled send can be cancelled until its time. */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const MAX = 12;
+  const TZ = 'America/New_York';
   const slots = $('slots'), drop = $('drop'), pick = $('pick'), status = $('status');
-  let files = [];   // the photos, in posting order
+  let files = [];        // the photos, in posting order
+  let queue = [];        // weeks not sent yet (from /api/post/queue/)
+  let ready = true;      // false until the GitHub key is set up in Vercel
+  let busy = false;
+  let current = null;    // the week open in the panel: { slug, year, week, subject, status, sendAt }
+  const known = JSON.parse(($('known') || {}).textContent || '[]');   // [year, week] of every week on the site
 
-  // A batch lands in file-name order (12 before 2 would be wrong, so numbers compare as numbers)
+  const say = (el, t) => { el.textContent = t; };
+  const pad = (n) => String(n).padStart(2, '0');
+  const slugOf = (y, w) => `${y}-w${pad(w)}`;
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }));
+  const why = (r) => r.status === 401 ? 'Signed out. Reload the page and enter the password.'
+    : r.data && r.data.detail ? r.data.detail
+    : r.data && r.data.error === 'no-github' ? "Publishing isn't switched on yet: the site needs its GitHub key (GITHUB_TOKEN in Vercel)."
+    : r.data && r.data.error === 'no-list' ? "Sending to the list isn't switched on yet (RESEND_SEGMENT_ID in Vercel)."
+    : `Something went wrong (${(r.data && r.data.error) || r.status}).`;
+  addEventListener('beforeunload', (e) => { if (busy) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ---------- Eastern time ----------
+  const partsET = (d) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' })
+    .formatToParts(d).map((p) => [p.type, p.value]));
+  const offsetET = (d) => { const p = partsET(d); return (Date.UTC(+p.year, p.month - 1, +p.day, +p.hour % 24, +p.minute) - Math.floor(d / 6e4) * 6e4) / 6e4; };
+  // "2027-01-02T11:00" (Eastern wall time) → ISO
+  function etToISO(local) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(local || '');
+    if (!m) return null;
+    const wall = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]);
+    let t = wall - offsetET(new Date(wall)) * 6e4;
+    t = wall - offsetET(new Date(t)) * 6e4;
+    return new Date(t).toISOString();
+  }
+  // The coming Saturday at 11:00 am Eastern (today if it's Saturday before 11), as a datetime-local value
+  function nextSaturday() {
+    const p = partsET(new Date());
+    const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday);
+    let add = (6 - dow + 7) % 7;
+    if (add === 0 && +p.hour >= 11) add = 7;
+    const d = new Date(Date.UTC(+p.year, p.month - 1, +p.day + add));
+    return `${d.toISOString().slice(0, 10)}T11:00`;
+  }
+  const whenText = (iso) => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
+
+  // ---------- the week number: the next free week ----------
+  let picked = false;   // once Shaka types a week or year, leave them alone
+  $('week').addEventListener('change', () => { picked = true; });
+  $('year').addEventListener('change', () => { picked = true; });
+  function defaultWeek() {
+    if (picked) return subjectHint();
+    const sat = nextSaturday().slice(0, 4);
+    const year = Math.max(2027, +sat);   // 2027 starts again at Week 1 (Shaka, Dec 12, 2026)
+    const used = [...known, ...queue.map((e) => [e.year, e.week])].filter(([y]) => y === year).map(([, w]) => w);
+    $('year').value = year;
+    $('week').value = used.length ? Math.max(...used) + 1 : 1;
+    subjectHint();
+  }
+  const subjectHint = () => { $('subject').placeholder = `Week ${$('week').value} ${$('year').value}`; };
+  $('week').addEventListener('input', subjectHint);
+  $('year').addEventListener('input', subjectHint);
+
+  // ---------- photos: add, order, remove ----------
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
   function add(list) {
-    const imgs = [...list].filter((f) => f.type.startsWith('image/')).sort(byName);
+    const imgs = [...list].filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name)).sort(byName);
     const room = MAX - files.length;
     files.push(...imgs.slice(0, room));
-    status.textContent = imgs.length > room ? `Only 12 photos fit; ${imgs.length - room} left out.` : '';
+    say(status, imgs.length > room ? `Only 12 photos fit; ${imgs.length - room} left out.` : '');
     render();
   }
-
   let dragFrom = -1;
   function render() {
     for (const u of slots.querySelectorAll('img')) URL.revokeObjectURL(u.src);
@@ -27,20 +91,17 @@
       if (files[i]) {
         const img = Object.assign(document.createElement('img'), { src: URL.createObjectURL(files[i]), alt: `Photo ${i + 1}: ${files[i].name}`, draggable: true });
         const x = Object.assign(document.createElement('button'), { type: 'button', textContent: '×', ariaLabel: `Remove photo ${i + 1}` });
-        x.addEventListener('click', () => { files.splice(i, 1); render(); });
+        x.addEventListener('click', () => { if (!busy) { files.splice(i, 1); render(); } });
         li.append(img, x);
       }
       slots.append(li);
     }
     $('count').textContent = `${files.length} of ${MAX}`;
-    $('publish').disabled = true;   // not connected yet
-    if (!status.textContent) status.textContent = "Publishing isn't connected yet; this page is the form.";
+    $('publish').disabled = busy || files.length !== MAX || !ready;
   }
-
-  // Reordering: drag a photo onto another slot and it takes that place, the rest shift along
   slots.addEventListener('dragstart', (e) => {
     const li = e.target.closest('.slot');
-    if (!li || !e.target.matches('img')) return;
+    if (busy || !li || !e.target.matches('img')) return;
     dragFrom = +li.dataset.i;
     li.classList.add('dragging');
     e.dataTransfer.effectAllowed = 'move';
@@ -55,39 +116,262 @@
     const li = e.target.closest('.slot');
     if (dragFrom < 0 || !li) return;
     e.preventDefault();
-    e.stopPropagation();   // a reorder, not new files
+    e.stopPropagation();
     const to = Math.min(+li.dataset.i, files.length - 1);
     files.splice(to, 0, files.splice(dragFrom, 1)[0]);
     dragFrom = -1;
     render();
   });
   slots.addEventListener('dragend', () => { dragFrom = -1; render(); });
-
-  // Adding photos: drop them anywhere on the box, or choose them
   drop.addEventListener('dragover', (e) => { if (dragFrom < 0) { e.preventDefault(); drop.classList.add('over'); } });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); add(e.dataTransfer.files); });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); if (!busy) add(e.dataTransfer.files); });
   $('choose').addEventListener('click', () => pick.click());
   drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } });
   pick.addEventListener('change', () => { add(pick.files); pick.value = ''; });
-  // Dropping on the page outside the box must not make the browser open the photo
   addEventListener('dragover', (e) => e.preventDefault());
-  addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) add(e.dataTransfer.files); });
+  addEventListener('drop', (e) => { e.preventDefault(); if (!busy && e.dataTransfer.files.length) add(e.dataTransfer.files); });
+
+  // ---------- making the copies, in the browser ----------
+  async function decode(file) {
+    try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) {}
+    const url = URL.createObjectURL(file);   // Safari decodes some files (HEIC) only through an <img>
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return await createImageBitmap(img);
+    } finally { URL.revokeObjectURL(url); }
+  }
+  // Draw the photo at w×h on black (like the archive's copies), halving step by step for a clean shrink
+  function draw(src, w, h) {
+    let cur = src, cw = src.width, ch = src.height;
+    while (cw / 2 >= w && ch / 2 >= h) {
+      const c = Object.assign(document.createElement('canvas'), { width: Math.round(cw / 2), height: Math.round(ch / 2) });
+      const x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(cur, 0, 0, c.width, c.height);
+      cur = c; cw = c.width; ch = c.height;
+    }
+    const out = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const x = out.getContext('2d');
+    x.fillStyle = '#000';
+    x.fillRect(0, 0, w, h);
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(cur, 0, 0, w, h);
+    return out;
+  }
+  const jpeg = (canvas, q) => new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('encode'))), 'image/jpeg', q));
+  const LIMIT = 4.2 * 1024 * 1024;   // one upload must stay under Vercel's 4.5 MB
+  async function copies(file, n) {
+    const bmp = await decode(file);
+    const W = bmp.width, H = bmp.height;
+    const out = [], meta = { w: W, h: H };
+    const fit = (maxW) => { const w = Math.min(maxW, W); return [w, Math.max(1, Math.round(H * w / W))]; };
+    const inside = (s) => { const k = Math.min(1, s / Math.max(W, H)); return [Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k))]; };
+    if (file.type === 'image/gif' && file.size <= LIMIT) {          // a GIF stays as it is (it may move)
+      meta.file = `${n}.gif`; out.push([meta.file, file]);
+    } else {
+      const [w, h] = fit(2000);
+      let q = 0.88, b = await jpeg(draw(bmp, w, h), q);
+      while (b.size > LIMIT && q > 0.5) { q -= 0.08; b = await jpeg(draw(bmp, w, h), q); }
+      meta.file = `${n}.jpg`; meta.w = w; meta.h = h; out.push([meta.file, b]);
+      if (W > 1200) {
+        const [mw, mh] = fit(1200);
+        meta.m = { file: `${n}-m.jpg`, w: mw };
+        out.push([meta.m.file, await jpeg(draw(bmp, mw, mh), 0.88)]);
+      }
+    }
+    for (const [key, s] of [['g', 240], ['g2', 480]]) {
+      const [gw, gh] = inside(s);
+      meta[key] = { file: `${n}-${key}.jpg`, w: gw, h: gh };
+      out.push([meta[key].file, await jpeg(draw(bmp, gw, gh), 0.82)]);
+    }
+    bmp.close && bmp.close();
+    return { meta, out };
+  }
+
+  // ---------- 1. save the draft, wait for the site, send the test ----------
+  async function waitForSite(sha, onTick) {
+    const until = Date.now() + 6 * 60e3;
+    while (Date.now() < until) {
+      const b = await fetch(`/build.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => ({}));
+      if (b.sha === sha) return true;
+      onTick && onTick();
+      await new Promise((r) => setTimeout(r, 6000));
+    }
+    return false;
+  }
+  async function sendTest(slug, el) {
+    say(el, 'Sending the test…');
+    const r = await post('/api/post/test-email/', { slug });
+    say(el, r.ok ? `Test sent to ${r.data.to}. Check your inbox.` : `The test didn't send: ${why(r)}`);
+    return r.ok;
+  }
+
+  $('publish').addEventListener('click', async () => {
+    const year = +$('year').value, week = +$('week').value;
+    if (!(year >= 2023 && week >= 1 && week <= 53)) return say(status, 'Check the week and year.');
+    const slug = slugOf(year, week);
+    const q = queue.find((e) => e.slug === slug);
+    if (q && q.status === 'scheduled') return say(status, `Week ${week} ${year} is scheduled. Cancel the send first to change it.`);
+    if (known.some(([y, w]) => y === year && w === week)) return say(status, `Week ${week} ${year} is already on the site. Check the week number.`);
+    busy = true; render(); closePanel();
+    try {
+      // copies and uploads, a few at a time
+      const images = new Array(MAX), blobs = {};
+      let made = 0, sent = 0, total = 0;
+      const progress = () => say(status, `Preparing photos: ${made} of ${MAX} ready, ${sent}${total ? ` of ${total}` : ''} files uploaded…`);
+      progress();
+      const jobs = files.map((f, i) => async () => {
+        const { meta, out } = await copies(f, pad(i + 1));
+        images[i] = meta; made++; total += out.length; progress();
+        for (const [name, blob] of out) {
+          let r;
+          for (let a = 0; a < 3; a++) {
+            r = await fetch(`/api/post/upload/?name=${encodeURIComponent(`${slug}/${name}`)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob })
+              .then(async (x) => ({ ok: x.ok, status: x.status, data: await x.json().catch(() => ({})) })).catch(() => ({ ok: false, status: 0, data: {} }));
+            if (r.ok || r.status === 401 || r.status === 400 || r.status === 503) break;
+          }
+          if (!r.ok) throw new Error(`Photo ${i + 1} didn't upload. ${why(r)}`);
+          blobs[name] = r.data.sha; sent++; progress();
+        }
+      });
+      const run = async () => { while (jobs.length) await jobs.shift()(); };
+      await Promise.all([run(), run(), run()]);
+
+      say(status, 'Saving the draft…');
+      const r = await post('/api/post/save/', { year, week, subject: $('subject').value.trim(), text: $('text').value, own: $('own').checked, images, blobs });
+      if (!r.ok) throw new Error(`The draft wasn't saved. ${why(r)}`);
+      await loadQueue();
+      let dots = 0;
+      say(status, 'Saved as a draft. Waiting for the site to pick it up (usually a minute or two)…');
+      const live = await waitForSite(r.data.sha, () => say(status, `Saved as a draft. Waiting for the site to pick it up (usually a minute or two)${'.'.repeat(1 + (dots++ % 3))}`));
+      if (!live) say(status, "Saved as a draft, but the site is slow to update. Wait a minute, then open the week below and send the test.");
+      else {
+        say(status, '');
+        openWeek(slug);
+        await sendTest(slug, $('issueStatus'));
+      }
+    } catch (e) {
+      say(status, e.message || String(e));
+    } finally {
+      busy = false; render();
+    }
+  });
+
+  // ---------- 2. the open week: preview, test, schedule or send ----------
+  function openWeek(slug) {
+    const e = queue.find((x) => x.slug === slug);
+    if (!e) return;
+    current = e;
+    $('issue').hidden = false;
+    say($('issueTitle'), e.subject || `Week ${e.week} ${e.year}`);
+    say($('issueState'), e.status === 'scheduled' ? `Scheduled · ${whenText(e.sendAt)}` : 'Draft');
+    $('preview').src = `/api/post/preview/?slug=${slug}&t=${Date.now()}`;
+    $('approve').hidden = e.status !== 'draft';
+    $('queuedRow').hidden = e.status !== 'scheduled';
+    $('discard').hidden = e.status !== 'draft';
+    if (!$('sendAt').value) $('sendAt').value = nextSaturday();
+    disarm();
+    say($('issueStatus'), '');
+    $('issue').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function closePanel() { current = null; $('issue').hidden = true; $('preview').removeAttribute('src'); }
+  $('closeIssue').addEventListener('click', closePanel);
+  $('testAgain').addEventListener('click', async () => {
+    if (!current) return;
+    $('testAgain').disabled = true;
+    await sendTest(current.slug, $('issueStatus'));
+    $('testAgain').disabled = false;
+  });
+
+  // Send and Schedule ask once more: the first press arms the button, the second does it
+  let armed = null;
+  const later = () => document.querySelector('input[name=when]:checked').value === 'later';
+  function disarm() {
+    armed = null;
+    $('go').textContent = later() ? 'SCHEDULE' : 'SEND NOW';
+    $('goCancel').hidden = true;
+    $('unschedule').textContent = 'CANCEL THE SEND';
+  }
+  for (const r of document.querySelectorAll('input[name=when]')) r.addEventListener('change', () => { $('sendAt').disabled = !later(); disarm(); });
+  $('sendAt').addEventListener('input', disarm);
+  $('goCancel').addEventListener('click', disarm);
+  $('go').addEventListener('click', async () => {
+    if (!current) return;
+    const at = later() ? etToISO($('sendAt').value) : null;
+    if (later() && !at) return say($('issueStatus'), 'Pick a day and time.');
+    if (at && Date.parse(at) < Date.now() + 3 * 60e3) return say($('issueStatus'), 'Pick a time a few minutes from now or later, or choose Send now.');
+    if (armed !== 'go') {
+      armed = 'go';
+      $('go').textContent = at ? `YES, SCHEDULE FOR ${whenText(at).toUpperCase()}` : 'YES, SEND IT TO THE LIST NOW';
+      $('goCancel').hidden = false;
+      say($('issueStatus'), at ? 'It goes to everyone on the list at that time. You can cancel until then.' : 'It goes to everyone on the list right away. This can’t be undone.');
+      return;
+    }
+    $('go').disabled = true;
+    say($('issueStatus'), at ? 'Scheduling…' : 'Sending…');
+    const r = await post('/api/post/send/', { slug: current.slug, at });
+    $('go').disabled = false;
+    disarm();
+    if (!r.ok) return say($('issueStatus'), why(r));
+    const slug = current.slug;
+    await loadQueue();
+    if (r.data.status === 'scheduled') { openWeek(slug); say($('issueStatus'), `Scheduled for ${whenText(r.data.sendAt)}. It appears on the site after it goes out.`); }
+    else { closePanel(); say(status, `Sent to the list. Week ${+slug.slice(6)} ${slug.slice(0, 4)} will be on the site in a minute or two.`); picked = false; defaultWeek(); }
+  });
+  $('unschedule').addEventListener('click', async () => {
+    if (!current) return;
+    if (armed !== 'cancel') { armed = 'cancel'; $('unschedule').textContent = 'YES, CANCEL THE SEND'; say($('issueStatus'), 'It goes back to being a draft. Nothing is sent.'); return; }
+    $('unschedule').disabled = true;
+    say($('issueStatus'), 'Cancelling…');
+    const r = await post('/api/post/cancel/', { slug: current.slug });
+    $('unschedule').disabled = false;
+    disarm();
+    if (!r.ok) return say($('issueStatus'), why(r));
+    const slug = current.slug;
+    await loadQueue();
+    openWeek(slug);
+    say($('issueStatus'), 'Cancelled. It’s a draft again: schedule it for another time, send it now, or save it again with changes.');
+  });
+  $('discard').addEventListener('click', async () => {
+    if (!current) return;
+    if (armed !== 'discard') { armed = 'discard'; $('discard').textContent = 'YES, DELETE IT'; say($('issueStatus'), 'Deletes this draft and its photos from the site’s files.'); return; }
+    const r = await post('/api/post/discard/', { slug: current.slug });
+    $('discard').textContent = 'DELETE DRAFT';
+    armed = null;
+    if (!r.ok) return say($('issueStatus'), why(r));
+    closePanel();
+    await loadQueue();
+    picked = false;
+    defaultWeek();
+  });
+
+  // ---------- the list of weeks in progress ----------
+  async function loadQueue() {
+    const r = await fetch('/api/post/queue/', { cache: 'no-store' }).then(async (x) => ({ ok: x.ok, status: x.status, data: await x.json().catch(() => ({})) })).catch(() => ({ ok: false, status: 0, data: {} }));
+    if (!r.ok) { say(status, r.status === 401 ? 'Signed out. Reload the page and enter the password.' : 'Couldn’t load the weeks in progress.'); return; }
+    ready = r.data.ready !== false;
+    queue = r.data.queue || [];
+    if (!ready) say(status, "Publishing isn't switched on yet: the site needs its GitHub key (GITHUB_TOKEN in Vercel). Everything else on this page works.");
+    const ul = $('queue');
+    ul.textContent = '';
+    for (const e of queue) {
+      const li = document.createElement('li');
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'q-open' });
+      b.append(Object.assign(document.createElement('span'), { textContent: e.subject || `Week ${e.week} ${e.year}` }),
+        Object.assign(document.createElement('span'), { className: 'q-state', textContent: e.status === 'scheduled' ? `Scheduled · ${whenText(e.sendAt)}` : 'Draft' }));
+      b.addEventListener('click', () => openWeek(e.slug));
+      li.append(b);
+      ul.append(li);
+    }
+    $('queueBox').hidden = !queue.length;
+    render();
+  }
 
   render();
-
-  // Test email: one archive week, as the newsletter, to Shaka only (the function fixes the address)
-  const testBtn = $('sendTest'), testStatus = $('testStatus');
-  testBtn.addEventListener('click', async () => {
-    testBtn.disabled = true;
-    testStatus.textContent = 'Sending…';
-    try {
-      const r = await fetch('/api/post/test-email/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ week: $('testWeek').value }) });
-      const d = await r.json().catch(() => ({}));
-      testStatus.textContent = r.ok ? `Sent to ${d.to}. Check your inbox (and spam, the first time).`
-        : r.status === 401 ? 'Signed out. Reload the page and enter the password.'
-        : `Didn't send (${d.error || r.status}${d.detail ? ': ' + d.detail : ''}).`;
-    } catch (_) { testStatus.textContent = "Didn't send: no connection."; }
-    testBtn.disabled = false;
-  });
+  defaultWeek();
+  loadQueue().then(defaultWeek);
+  fetch('/api/release/', { cache: 'no-store' }).catch(() => {});   // a scheduled week whose time has passed goes onto the site
 })();

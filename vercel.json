@@ -3,17 +3,142 @@
   "outputDirectory": "dist",
   "trailingSlash": true,
   "redirects": [
-    { "source": "/:old(archive|v5-final|v5|v3)", "destination": "/", "permanent": true },
-    { "source": "/:old(archive|v5-final|v5|v3)/", "destination": "/", "permanent": true }
+    {
+      "source": "/:old(archive|v5-final|v5|v3)",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/:old(archive|v5-final|v5|v3)/",
+      "destination": "/",
+      "permanent": true
+    }
   ],
   "headers": [
     {
       "source": "/(.*)\\.(jpg|jpeg|png|webp)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=2592000" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=2592000"
+        }
+      ]
     },
     {
       "source": "/post(.*)",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/build.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/release/",
+      "schedule": "2 0 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 1 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 2 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 3 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 4 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 5 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 6 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 7 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 8 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 9 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 10 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 11 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 12 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 13 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 14 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 15 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 16 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 17 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 18 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 19 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 20 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 21 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 22 * * *"
+    },
+    {
+      "path": "/api/release/",
+      "schedule": "2 23 * * *"
     }
   ]
 }

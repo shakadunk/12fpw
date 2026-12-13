@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { paragraphs, isLive } from './lib/text.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(root, 'dist');
@@ -65,24 +66,14 @@ function loadPosts() {
     const text = fs.existsSync(textPath) ? fs.readFileSync(textPath, 'utf8').replace(/\r\n/g, '\n').trim() : '';
     const hero = Math.min(Math.max(Number.isInteger(meta.hero) ? meta.hero : 0, 0), images.length - 1);
     const date = /^\d{4}-\d{2}-\d{2}$/.test(meta.date || '') ? meta.date : isoThursday(year, week);
-    posts.push({ slug: d.name, dir, year, week, date, text, images, hero, lens: meta.lens !== false, url: `/${year}/week-${week}/` });   // meta.lens === false: the images are original photography, so no image-search links
+    posts.push({ slug: d.name, dir, year, week, date, text, images, hero, lens: meta.lens !== false, url: `/${year}/week-${week}/`, live: isLive(meta) });   // meta.lens === false: the images are original photography, so no image-search links
   }
   posts.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.week - a.week));
   return posts;
 }
 
 // ---------- templates ----------
-// A paragraph wrapped in asterisks (*like this*) is the italic, muted "preface" style used in a few early weeks.
-const paragraphs = (text) => text.split(/\n{2,}/).filter(Boolean).map((p) => {
-  const pre = /^\*[^*]([\s\S]*[^*])?\*$/.test(p.trim());
-  const body = pre ? p.trim().slice(1, -1) : p;
-  // [words](https://address) becomes a link: underlined, a touch heavier, opens in a new tab (see .text-link in style.css);
-  // [words](/archive/) is a link to a page on this site and [words](mailto:me@example.com) an email link; both open in the same tab
-  const html = esc(body).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*|mailto:[^\s)]+)\)/g, (m, label, url) => (url[0] === '/' || url[0] === 'm'
-    ? `<a class="text-link" href="${url}">${label}</a>`                                                    // a page on this site, or an email address: same tab
-    : `<a class="text-link" href="${url}" target="_blank" rel="noopener">${label}</a>`));
-  return `<p${pre ? ' class="preface"' : ''}>${html.replace(/\n/g, '<br>')}</p>`;
-}).join('\n');
+// The writing's format (paragraphs, *preface*, [links](...)) is in lib/text.mjs, shared with the newsletter email.
 // Each image links to a Google reverse-image search (Google Lens) of that image, so viewers can trace where it came from.
 // It needs the image's public address, so it only appears once the site's address is known (see siteUrl above).
 const lensUrl = (imgUrl) => `https://lens.google.com/uploadbyurl?url=${encodeURIComponent(imgUrl)}`;
@@ -286,10 +277,11 @@ d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: lig
 }
 
 // ---------- the weekly posting page (/post/) ----------
-// A text box and 12 photo slots in order. Publishing is not connected yet (see static/post.js).
+// Make a week: writing + 12 photos → saved as a draft → test email to Shaka → Send now or Schedule.
+// The page script is static/post.js; the functions are in api/post/. Nothing reaches subscribers before
+// Shaka presses Send now or Schedule. The week number and year are filled in by post.js (next free week).
 function composePage(posts) {
-  const last = posts[0];
-  const [year, week] = last ? (last.week >= 52 ? [last.year + 1, 1] : [last.year, last.week + 1]) : [new Date().getFullYear(), 1];
+  const known = posts.map((p) => [p.year, p.week]);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -314,31 +306,59 @@ d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: lig
   ${themeToggle}
 </header>
 <main class="compose">
-  <div class="when">
-    <label>Week <input id="week" type="number" min="1" max="53" value="${week}"></label>
-    <label>Year <input id="year" type="number" min="2023" max="2100" value="${year}"></label>
-  </div>
-  <label class="field" for="text">Writing</label>
-  <textarea id="text" rows="8" placeholder="Paste the week's text. A blank line starts a new paragraph."></textarea>
-  <div class="field"><label for="pick">Photos</label><span id="count">0 of 12</span></div>
-  <div class="drop" id="drop" tabindex="0">
-    <input id="pick" type="file" accept="image/*" multiple hidden>
-    <p>Drop the 12 photos here, or <button type="button" id="choose">choose them</button>.</p>
-    <p class="hint">They are placed in file-name order. Drag one to move it.</p>
-  </div>
-  <ol class="slots" id="slots"></ol>
-  <p class="status" id="status" role="status"></p>
-  <button type="button" class="publish" id="publish" disabled>PUBLISH</button>
-  <section class="test">
-    <div class="field"><label for="testWeek">Test email</label></div>
-    <p class="hint">Sends a week from the archive, laid out as the newsletter, to shakadendy@gmail.com only. Nobody else gets it.</p>
-    <div class="test-row">
-      <select id="testWeek">${posts.map((p) => `<option value="${p.year}-${p.week}">Week ${p.week} ${p.year}</option>`).join('')}</select>
-      <button type="button" class="publish" id="sendTest">SEND ME A TEST</button>
+  <section class="queue" id="queueBox" hidden>
+    <div class="field"><span>In progress</span></div>
+    <ul id="queue"></ul>
+  </section>
+
+  <section id="issue" class="issue" hidden>
+    <div class="field"><span id="issueTitle"></span><span id="issueState"></span></div>
+    <iframe id="preview" class="preview" title="Email preview"></iframe>
+    <div class="row">
+      <button type="button" class="publish" id="testAgain">SEND ME A TEST</button>
+      <button type="button" class="publish quiet" id="discard">DELETE DRAFT</button>
+      <button type="button" class="publish quiet" id="closeIssue">CLOSE</button>
     </div>
-    <p class="status" id="testStatus" role="status"></p>
+    <div class="approve" id="approve">
+      <div class="field"><span>Send to subscribers</span></div>
+      <label class="choice"><input type="radio" name="when" value="later" checked> Schedule</label>
+      <input id="sendAt" type="datetime-local" step="60"> <span class="hint inline">Eastern time</span>
+      <label class="choice"><input type="radio" name="when" value="now"> Send now</label>
+      <div class="row">
+        <button type="button" class="publish" id="go">SCHEDULE</button>
+        <button type="button" class="publish quiet" id="goCancel" hidden>NOT YET</button>
+      </div>
+    </div>
+    <div class="row" id="queuedRow" hidden>
+      <button type="button" class="publish" id="unschedule">CANCEL THE SEND</button>
+    </div>
+    <p class="status" id="issueStatus" role="status"></p>
+  </section>
+
+  <section id="compose">
+    <div class="when">
+      <label>Week <input id="week" type="number" min="1" max="53"></label>
+      <label>Year <input id="year" type="number" min="2023" max="2100"></label>
+    </div>
+    <label class="field" for="subject">Subject</label>
+    <input id="subject" class="line" type="text" maxlength="150" placeholder="Week 1 2027">
+    <label class="field" for="text">Writing</label>
+    <textarea id="text" rows="8" placeholder="Paste the week's text. A blank line starts a new paragraph."></textarea>
+    <p class="hint below">A link: [the words](https://the-address). Italic opening note: wrap the paragraph in *asterisks*.</p>
+    <div class="field"><label for="pick">Photos</label><span id="count">0 of 12</span></div>
+    <div class="drop" id="drop" tabindex="0">
+      <input id="pick" type="file" accept="image/*" multiple hidden>
+      <p>Drop the 12 photos here, or <button type="button" id="choose">choose them</button>.</p>
+      <p class="hint">They are placed in file-name order. Drag one to move it.</p>
+    </div>
+    <ol class="slots" id="slots"></ol>
+    <label class="choice"><input type="checkbox" id="own"> My own photos (no image-search links on the site)</label>
+    <p class="status" id="status" role="status"></p>
+    <button type="button" class="publish" id="publish" disabled>SAVE AND SEND ME A TEST</button>
+    <p class="hint">Saves the week as a draft (not on the site yet) and emails the test to you only.</p>
   </section>
 </main>
+<script type="application/json" id="known">${JSON.stringify(known)}</script>
 <script src="/theme.js" defer></script>
 <script src="/post.js" defer></script>
 </body>
@@ -385,15 +405,19 @@ fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
 copyDir(path.join(root, 'static'), dist);
 
-const posts = loadPosts();
+// Every week in issues/, drafts and scheduled weeks from /post/ included. Only the live ones get pages,
+// but every week's photos are copied, so a test email can show a draft's photos before it is public.
+const allPosts = loadPosts();
+const posts = allPosts.filter((p) => p.live);
 const seen = new Set();
 for (const p of posts) { if (seen.has(p.url)) console.warn(`! duplicate post URL ${p.url}`); seen.add(p.url); }
 
 let copied = 0;   // bytes of photos put in the site
 write('index.html', homePage(posts));   // the archive is the home page
 write('post/index.html', composePage(posts));   // private weekly posting page
-posts.forEach((p) => {
-  write(`${p.url.slice(1)}index.html`, weekPage(p));
+allPosts.forEach((p) => {
+  if (p.live) write(`${p.url.slice(1)}index.html`, weekPage(p));
+  fs.mkdirSync(path.join(dist, p.url.slice(1)), { recursive: true });
   // Only the copies the pages use. Originals stay in issues/ (the backup) and are left out of the
   // site unless one is the only copy, which keeps every deployment small.
   const files = new Set(p.images.flatMap((im) => [...usedFiles(im)]));
@@ -404,6 +428,10 @@ posts.forEach((p) => {
   }
 });
 write('404.html', notFoundPage());
+// Which commit this build is, so /post/ can tell when a week it saved has reached the site.
+write('build.json', JSON.stringify({ sha: process.env.VERCEL_GIT_COMMIT_SHA || '' }) + '\n');
+const unsent = allPosts.filter((p) => !p.live);
+if (unsent.length) console.log(`Not on the pages yet (draft or scheduled): ${unsent.map((p) => p.slug).join(', ')}`);
 write('robots.txt', `User-agent: *\nDisallow: /post/\n${cfg.siteUrl ? `Sitemap: ${cfg.siteUrl}/sitemap.xml\n` : ''}`);
 if (cfg.siteUrl) {
   const urls = ['/', ...posts.map((p) => p.url)];

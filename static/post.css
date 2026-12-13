@@ -26,11 +26,31 @@ textarea { display: block; width: 100%; font-size: 15px; line-height: 1.7; resiz
 .publish:disabled { color: var(--mute); border-color: var(--line); cursor: default; }
 @media (min-width: 720px) { .slots { grid-template-columns: repeat(6, 1fr); } }
 
-/* test email */
-.test { margin-top: 56px; padding-top: 24px; border-top: .5px solid var(--line); }
-.test .hint { margin: 0 0 14px; }
-.test-row { display: flex; align-items: center; gap: 18px; margin-bottom: 12px; }
-.test select { font: inherit; font-size: 13px; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 4px 0; }
+/* subject line, hints, choices */
+input.line { display: block; width: 100%; font-size: 15px; margin-bottom: 28px; }
+.hint.below { margin: -24px 0 32px; }
+.hint.inline { margin: 0 0 0 8px; }
+.choice { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 13px; color: var(--text); cursor: pointer; }
+.choice input { accent-color: var(--fg); margin: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; margin: 18px 0 10px; }
+.publish.quiet { color: var(--mute); border-color: transparent; }
+.publish.quiet:hover { color: var(--fg); }
+
+/* weeks in progress */
+.queue { margin-bottom: 40px; }
+.queue ul { list-style: none; border-top: .5px solid var(--line); }
+.queue li { border-bottom: .5px solid var(--line); }
+.q-open { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 12px 0; font: inherit; font-size: 14px; color: var(--fg); background: none; border: 0; text-align: left; cursor: pointer; }
+.q-state { font-size: 12px; letter-spacing: .04em; color: var(--mute); white-space: nowrap; }
+
+/* the open week: email preview, test, schedule or send */
+.issue { margin-bottom: 48px; padding-bottom: 32px; border-bottom: .5px solid var(--line); scroll-margin-top: 80px; }
+#issueState { text-transform: none; letter-spacing: .02em; }
+.compose [hidden] { display: none !important; }
+.preview { display: block; width: 100%; height: 70vh; border: .5px solid var(--line); background: #fff; color-scheme: light; }
+.approve { margin-top: 28px; }
+.approve input[type=datetime-local] { font-size: 15px; margin: -4px 0 16px 24px; color-scheme: inherit; }
+.approve input:disabled { opacity: .4; }
 
 /* the 404 */
 .lost { max-width: 680px; margin: 0 auto; padding: 14vh 20px 96px; }

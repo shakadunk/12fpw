@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 
 export const FROM = '12 Frames Per Week <shaka@12fpw.com>';
 export const REPLY_TO = 'shakadendy+12fpw@gmail.com';
-const RESEND = 'https://api.resend.com';
+const RESEND = process.env.RESEND_API || 'https://api.resend.com';   // RESEND_API: only the local test stand-in sets it
 const WEEK = 7 * 24 * 3600;
 
 export const validEmail = (e) => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
