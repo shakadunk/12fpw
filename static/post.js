@@ -260,24 +260,37 @@
     }
   });
 
-  // ---------- 2. the open week: preview, test, schedule or send ----------
-  function openWeek(slug) {
+  // ---------- 2. the open week: schedule or send, the email preview, test again ----------
+  // While a week is open, it has the page to itself (the writing form is hidden), sending choices first.
+  const panelSay = (t) => say($('issueStatus'), t);
+  function openWeek(slug, note) {
     const e = queue.find((x) => x.slug === slug);
     if (!e) return;
     current = e;
+    $('compose').hidden = true;
+    $('queueBox').hidden = true;
     $('issue').hidden = false;
     say($('issueTitle'), e.subject || `Week ${e.week} ${e.year}`);
-    say($('issueState'), e.status === 'scheduled' ? `Scheduled · ${whenText(e.sendAt)}` : 'Draft');
+    say($('issueState'), e.status === 'scheduled' ? `Scheduled to go out ${whenText(e.sendAt)} (Eastern)` : 'Draft · not sent to anyone yet');
+    $('issueState').classList.toggle('on', e.status === 'scheduled');
     $('preview').src = `/api/post/preview/?slug=${slug}&t=${Date.now()}`;
     $('approve').hidden = e.status !== 'draft';
     $('queuedRow').hidden = e.status !== 'scheduled';
     $('discard').hidden = e.status !== 'draft';
     if (!$('sendAt').value) $('sendAt').value = nextSaturday();
-    disarm();
-    say($('issueStatus'), '');
-    $('issue').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('timeRow').hidden = true; $('changeTime').hidden = false;
+    hideConfirm();
+    labelLater();
+    panelSay(note || '');
+    scrollTo({ top: 0, behavior: 'smooth' });
   }
-  function closePanel() { current = null; $('issue').hidden = true; $('preview').removeAttribute('src'); }
+  function closePanel() {
+    current = null;
+    $('issue').hidden = true;
+    $('preview').removeAttribute('src');
+    $('compose').hidden = false;
+    $('queueBox').hidden = !queue.length;
+  }
   $('closeIssue').addEventListener('click', closePanel);
   $('testAgain').addEventListener('click', async () => {
     if (!current) return;
@@ -286,66 +299,58 @@
     $('testAgain').disabled = false;
   });
 
-  // Send and Schedule ask once more: the first press arms the button, the second does it
-  let armed = null;
-  const later = () => document.querySelector('input[name=when]:checked').value === 'later';
-  function disarm() {
-    armed = null;
-    $('go').textContent = later() ? 'SCHEDULE' : 'SEND NOW';
-    $('goCancel').hidden = true;
-    $('unschedule').textContent = 'CANCEL THE SEND';
+  const laterISO = () => etToISO($('sendAt').value);
+  function labelLater() {
+    const at = laterISO();
+    $('goLater').textContent = at ? `SCHEDULE · ${whenText(at).toUpperCase()}` : 'SCHEDULE';
   }
-  for (const r of document.querySelectorAll('input[name=when]')) r.addEventListener('change', () => { $('sendAt').disabled = !later(); disarm(); });
-  $('sendAt').addEventListener('input', disarm);
-  $('goCancel').addEventListener('click', disarm);
-  $('go').addEventListener('click', async () => {
-    if (!current) return;
-    const at = later() ? etToISO($('sendAt').value) : null;
-    if (later() && !at) return say($('issueStatus'), 'Pick a day and time.');
-    if (at && Date.parse(at) < Date.now() + 3 * 60e3) return say($('issueStatus'), 'Pick a time a few minutes from now or later, or choose Send now.');
-    if (armed !== 'go') {
-      armed = 'go';
-      $('go').textContent = at ? `YES, SCHEDULE FOR ${whenText(at).toUpperCase()}` : 'YES, SEND IT TO THE LIST NOW';
-      $('goCancel').hidden = false;
-      say($('issueStatus'), at ? 'It goes to everyone on the list at that time. You can cancel until then.' : 'It goes to everyone on the list right away. This can’t be undone.');
-      return;
-    }
-    $('go').disabled = true;
-    say($('issueStatus'), at ? 'Scheduling…' : 'Sending…');
-    const r = await post('/api/post/send/', { slug: current.slug, at });
-    $('go').disabled = false;
-    disarm();
-    if (!r.ok) return say($('issueStatus'), why(r));
-    const slug = current.slug;
-    await loadQueue();
-    if (r.data.status === 'scheduled') { openWeek(slug); say($('issueStatus'), `Scheduled for ${whenText(r.data.sendAt)}. It appears on the site after it goes out.`); }
-    else { closePanel(); say(status, `Sent to the list. Week ${+slug.slice(6)} ${slug.slice(0, 4)} will be on the site in a minute or two.`); picked = false; defaultWeek(); }
+  $('sendAt').addEventListener('input', labelLater);
+  $('changeTime').addEventListener('click', () => { $('timeRow').hidden = false; $('changeTime').hidden = true; $('sendAt').focus(); });
+
+  // Every step that reaches subscribers, or can't be undone, asks once in plain words first
+  let pending = null;
+  function ask(kind, text, yes) {
+    pending = kind;
+    say($('confirmText'), text);
+    $('yes').textContent = yes;
+    $('confirm').hidden = false;
+    $('approve').hidden = $('queuedRow').hidden = true;
+    panelSay('');
+    $('confirm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function hideConfirm() {
+    pending = null;
+    $('confirm').hidden = true;
+    if (current) { $('approve').hidden = current.status !== 'draft'; $('queuedRow').hidden = current.status !== 'scheduled'; }
+  }
+  $('no').addEventListener('click', hideConfirm);
+  $('goLater').addEventListener('click', () => {
+    const at = laterISO();
+    if (!at) { $('timeRow').hidden = false; $('changeTime').hidden = true; return panelSay('Pick a day and time.'); }
+    if (Date.parse(at) < Date.now() + 3 * 60e3) { $('timeRow').hidden = false; $('changeTime').hidden = true; return panelSay('Pick a time at least a few minutes from now, or use Send now.'); }
+    ask('later', `Send ${current.subject || 'this week'} to everyone on the list on ${whenText(at)} (Eastern)? You can cancel until then.`, 'YES, SCHEDULE IT');
   });
-  $('unschedule').addEventListener('click', async () => {
-    if (!current) return;
-    if (armed !== 'cancel') { armed = 'cancel'; $('unschedule').textContent = 'YES, CANCEL THE SEND'; say($('issueStatus'), 'It goes back to being a draft. Nothing is sent.'); return; }
-    $('unschedule').disabled = true;
-    say($('issueStatus'), 'Cancelling…');
-    const r = await post('/api/post/cancel/', { slug: current.slug });
-    $('unschedule').disabled = false;
-    disarm();
-    if (!r.ok) return say($('issueStatus'), why(r));
-    const slug = current.slug;
+  $('goNow').addEventListener('click', () => ask('now', `Send ${current.subject || 'this week'} to everyone on the list right now? This can’t be undone.`, 'YES, SEND IT NOW'));
+  $('unschedule').addEventListener('click', () => ask('cancel', 'Cancel this send? It goes back to being a draft and nobody gets it.', 'YES, CANCEL THE SEND'));
+  $('discard').addEventListener('click', () => ask('discard', 'Delete this draft and its photos? Nothing has been sent.', 'YES, DELETE IT'));
+
+  $('yes').addEventListener('click', async () => {
+    if (!current || !pending) return;
+    const kind = pending, slug = current.slug;
+    $('yes').disabled = $('no').disabled = true;
+    say($('confirmText'), { later: 'Scheduling…', now: 'Sending…', cancel: 'Cancelling…', discard: 'Deleting…' }[kind]);
+    let r;
+    if (kind === 'later' || kind === 'now') r = await post('/api/post/send/', { slug, at: kind === 'later' ? laterISO() : null });
+    else r = await post(`/api/post/${kind === 'cancel' ? 'cancel' : 'discard'}/`, { slug });
+    $('yes').disabled = $('no').disabled = false;
+    hideConfirm();
+    if (!r.ok) return panelSay(why(r));
     await loadQueue();
-    openWeek(slug);
-    say($('issueStatus'), 'Cancelled. It’s a draft again: schedule it for another time, send it now, or save it again with changes.');
-  });
-  $('discard').addEventListener('click', async () => {
-    if (!current) return;
-    if (armed !== 'discard') { armed = 'discard'; $('discard').textContent = 'YES, DELETE IT'; say($('issueStatus'), 'Deletes this draft and its photos from the site’s files.'); return; }
-    const r = await post('/api/post/discard/', { slug: current.slug });
-    $('discard').textContent = 'DELETE DRAFT';
-    armed = null;
-    if (!r.ok) return say($('issueStatus'), why(r));
+    if (kind === 'later') return openWeek(slug, `Done. It goes to the list ${whenText(r.data.sendAt)} and shows up on the site after that.`);
+    if (kind === 'cancel') return openWeek(slug, 'Cancelled. It’s a draft again: schedule it, send it now, or go back to the writing to change it and save again.');
     closePanel();
-    await loadQueue();
-    picked = false;
-    defaultWeek();
+    picked = false; defaultWeek();
+    say(status, kind === 'now' ? `Sent to the list. Week ${+slug.slice(6)} ${slug.slice(0, 4)} will be on the site in a minute or two.` : 'Draft deleted.');
   });
 
   // ---------- the list of weeks in progress ----------
@@ -366,7 +371,7 @@
       li.append(b);
       ul.append(li);
     }
-    $('queueBox').hidden = !queue.length;
+    $('queueBox').hidden = !queue.length || !$('issue').hidden;
     render();
   }
 

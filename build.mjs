@@ -312,27 +312,32 @@ d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: lig
   </section>
 
   <section id="issue" class="issue" hidden>
-    <div class="field"><span id="issueTitle"></span><span id="issueState"></span></div>
-    <iframe id="preview" class="preview" title="Email preview"></iframe>
-    <div class="row">
-      <button type="button" class="publish" id="testAgain">SEND ME A TEST</button>
-      <button type="button" class="publish quiet" id="discard">DELETE DRAFT</button>
-      <button type="button" class="publish quiet" id="closeIssue">CLOSE</button>
-    </div>
-    <div class="approve" id="approve">
-      <div class="field"><span>Send to subscribers</span></div>
-      <label class="choice"><input type="radio" name="when" value="later" checked> Schedule</label>
-      <input id="sendAt" type="datetime-local" step="60"> <span class="hint inline">Eastern time</span>
-      <label class="choice"><input type="radio" name="when" value="now"> Send now</label>
-      <div class="row">
-        <button type="button" class="publish" id="go">SCHEDULE</button>
-        <button type="button" class="publish quiet" id="goCancel" hidden>NOT YET</button>
+    <button type="button" class="back-link" id="closeIssue">&larr; Back to writing</button>
+    <h2 class="issue-title" id="issueTitle"></h2>
+    <p class="issue-state" id="issueState"></p>
+    <p class="note" id="issueStatus" role="status"></p>
+
+    <div id="approve">
+      <button type="button" class="big solid" id="goLater"></button>
+      <button type="button" class="text-btn" id="changeTime">Change the day or time</button>
+      <div class="time-row" id="timeRow" hidden>
+        <input id="sendAt" type="datetime-local" step="60"> <span class="hint inline">Eastern time</span>
       </div>
+      <button type="button" class="big" id="goNow">SEND NOW</button>
     </div>
-    <div class="row" id="queuedRow" hidden>
-      <button type="button" class="publish" id="unschedule">CANCEL THE SEND</button>
+    <div id="queuedRow" hidden>
+      <button type="button" class="big" id="unschedule">CANCEL THE SEND</button>
     </div>
-    <p class="status" id="issueStatus" role="status"></p>
+
+    <div class="confirm" id="confirm" hidden>
+      <p id="confirmText"></p>
+      <button type="button" class="big solid" id="yes"></button>
+      <button type="button" class="big" id="no">NO, GO BACK</button>
+    </div>
+
+    <div class="field email-head"><span>The email</span><button type="button" class="text-btn" id="testAgain">Send me another test</button></div>
+    <iframe id="preview" class="preview" title="Email preview"></iframe>
+    <button type="button" class="text-btn danger" id="discard">Delete this draft</button>
   </section>
 
   <section id="compose">
