@@ -110,7 +110,11 @@ http.createServer(async (req, res) => {
     }
     if (p.startsWith('/api/')) {
       const name = p.replace(/^\/api\//, '').replace(/\/$/, '');
-      const file = path.join(repo, 'api', name + '.js');
+      let file = path.join(repo, 'api', name + '.js');
+      if (!fs.existsSync(file)) {   // a dynamic route, like Vercel's api/post/[action].js
+        const dyn = path.join(repo, 'api', path.dirname(name), '[action].js');
+        if (fs.existsSync(dyn)) { file = dyn; q.action = path.basename(name); }
+      }
       if (!fs.existsSync(file) || path.basename(file).startsWith('_')) return json(res, 404, { error: 'no route' });
       return await fn(req, res, file, q);
     }
