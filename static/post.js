@@ -15,6 +15,7 @@
   let queue = [];        // weeks not sent yet (from /api/post/queue/)
   let ready = true;      // false until the GitHub key is set up in Vercel
   let busy = false;
+  let audience = 'everyone on the list';   // set by /api/post/queue/: only Shaka on a preview
   let current = null;    // the week open in the panel: { slug, year, week, subject, status, sendAt }
   const known = JSON.parse(($('known') || {}).textContent || '[]');   // [year, week] of every week on the site
 
@@ -328,9 +329,9 @@
     const at = laterISO();
     if (!at) { $('timeRow').hidden = false; $('changeTime').hidden = true; return panelSay('Pick a day and time.'); }
     if (Date.parse(at) < Date.now() + 3 * 60e3) { $('timeRow').hidden = false; $('changeTime').hidden = true; return panelSay('Pick a time at least a few minutes from now, or use Send now.'); }
-    ask('later', `Send ${current.subject || 'this week'} to everyone on the list on ${whenText(at)} (Eastern)? You can cancel until then.`, 'YES, SCHEDULE IT');
+    ask('later', `Send ${current.subject || 'this week'} to ${audience} on ${whenText(at)} (Eastern)? You can cancel until then.`, 'YES, SCHEDULE IT');
   });
-  $('goNow').addEventListener('click', () => ask('now', `Send ${current.subject || 'this week'} to everyone on the list right now? This can’t be undone.`, 'YES, SEND IT NOW'));
+  $('goNow').addEventListener('click', () => ask('now', `Send ${current.subject || 'this week'} to ${audience} right now? This can’t be undone.`, 'YES, SEND IT NOW'));
   $('unschedule').addEventListener('click', () => ask('cancel', 'Cancel this send? It goes back to being a draft and nobody gets it.', 'YES, CANCEL THE SEND'));
   $('discard').addEventListener('click', () => ask('discard', 'Delete this draft and its photos? Nothing has been sent.', 'YES, DELETE IT'));
 
@@ -359,6 +360,7 @@
     if (!r.ok) { say(status, r.status === 401 ? 'Signed out. Reload the page and enter the password.' : 'Couldn’t load the weeks in progress.'); return; }
     ready = r.data.ready !== false;
     queue = r.data.queue || [];
+    if (r.data.audience) audience = r.data.audience;
     if (!ready) say(status, "Publishing isn't switched on yet: the site needs its GitHub key (GITHUB_TOKEN in Vercel). Everything else on this page works.");
     const ul = $('queue');
     ul.textContent = '';

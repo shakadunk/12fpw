@@ -18,7 +18,12 @@ const origin = `http://localhost:${port}`;
 fs.rmSync(work, { recursive: true, force: true });
 fs.mkdirSync(path.join(work, 'issues'), { recursive: true });
 for (const f of ['build.mjs', 'lib', 'static', 'site.config.json', 'package.json']) fs.symlinkSync(path.join(repo, f), path.join(work, f));
-for (const d of fs.readdirSync(path.join(repo, 'issues'))) fs.symlinkSync(path.join(repo, 'issues', d), path.join(work, 'issues', d));
+// archive weeks only: leave out the queue and any week made on /post/ (it has a status), so the test starts clean
+for (const d of fs.readdirSync(path.join(repo, 'issues'))) {
+  const meta = path.join(repo, 'issues', d, 'issue.json');
+  if (!fs.existsSync(meta) || JSON.parse(fs.readFileSync(meta, 'utf8')).status) continue;
+  fs.symlinkSync(path.join(repo, 'issues', d), path.join(work, 'issues', d));
+}
 
 let head = 'a'.repeat(40), building = Promise.resolve();
 const build = (sha) => { building = building.then(() => new Promise((ok) => setTimeout(() => {

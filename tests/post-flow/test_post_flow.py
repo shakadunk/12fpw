@@ -103,7 +103,7 @@ try:
         check('nothing hidden shows (cancel, confirm)', pg.is_hidden('#queuedRow') and pg.is_hidden('#confirm'))
         check('schedule button names the time', 'SAT' in pg.inner_text('#goLater').upper() and '11:00' in pg.inner_text('#goLater'), pg.inner_text('#goLater'))
         pg.click('#goLater')
-        check('asks in words before scheduling', pg.is_visible('#confirm') and 'everyone on the list' in pg.inner_text('#confirmText'))
+        check('asks in words before scheduling', pg.is_visible('#confirm') and 'only you' in pg.inner_text('#confirmText'))
         check('nothing sent on the first press', get('/__log')['broadcasts'] == [])
         pg.click('#no'); check('no, go back hides the question', pg.is_hidden('#confirm') and pg.is_visible('#goLater'))
         pg.click('#goLater'); pg.click('#yes')
