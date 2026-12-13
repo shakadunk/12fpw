@@ -2,8 +2,8 @@
   "year": 2027,
   "week": 1,
   "subject": "Week 1",
-  "status": "draft",
-  "date": "2026-12-12",
+  "status": "scheduled",
+  "date": "2026-12-13",
   "rev": "mxlc5dmk",
   "hero": 0,
   "images": [
@@ -255,5 +255,7 @@
       },
       "alt": ""
     }
-  ]
+  ],
+  "sendAt": "2026-12-13T05:14:00.000Z",
+  "broadcast": "3c103df5-63e2-42c6-93e2-0462064c77f6"
 }
