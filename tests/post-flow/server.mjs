@@ -63,6 +63,8 @@ async function github(req, res, p, q) {
     if (!c || c.parent !== head) return json(res, 422, { message: 'Update is not a fast forward' });
     for (const t of trees.get(c.tree)) {
       const f = path.join(work, t.path);
+      // never write or delete through a link into the real repo
+      if (fs.existsSync(path.dirname(f)) && fs.lstatSync(path.dirname(f)).isSymbolicLink()) return json(res, 500, { message: 'would change the real repo' });
       if (t.sha === null) { fs.rmSync(f, { force: true }); continue; }
       fs.mkdirSync(path.dirname(f), { recursive: true });
       // an archive week is a link into the repo: never write through it
