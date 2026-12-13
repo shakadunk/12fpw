@@ -1,5 +1,5 @@
 /* The weekly posting page (/post/).
-   1. Write the week, drop in 12 photos (drag to reorder), press SAVE.
+   1. Write the week, drop in 12 photos (drag to reorder), press SAVE. A proof comes to Shaka's inbox right away, with an Approve and schedule button.
       The browser makes each photo's copies (desktop up to 2000px, phone 1200px, grid 240px and 480px),
       uploads them, and saves the week as a draft. Once the site has it (a minute or two), the test email
       goes to Shaka only.
@@ -53,6 +53,7 @@
     const d = new Date(Date.UTC(+p.year, p.month - 1, +p.day + add));
     return `${d.toISOString().slice(0, 10)}T11:00`;
   }
+  const toLocalET = (iso) => { if (!iso) return ''; const p = partsET(new Date(iso)); return `${p.year}-${p.month}-${p.day}T${String(+p.hour % 24).padStart(2, '0')}:${p.minute}`; };
   const whenText = (iso) => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
   // ---------- the week number: the next free week ----------
@@ -217,6 +218,9 @@
     const q = queue.find((e) => e.slug === slug);
     if (q && q.status === 'scheduled') return say(status, `Week ${week} ${year} is scheduled. Cancel the send first to change it.`);
     if (known.some(([y, w]) => y === year && w === week)) return say(status, `Week ${week} ${year} is already on the site. Check the week number.`);
+    const plannedAt = etToISO($('planAt').value);
+    if (!plannedAt) return say(status, 'Pick when it goes out.');
+    if (Date.parse(plannedAt) < Date.now() + 5 * 60e3) return say(status, 'Pick a send time at least a few minutes from now.');
     busy = true; render(); closePanel();
     try {
       // copies and uploads, a few at a time
@@ -242,7 +246,7 @@
       await Promise.all([run(), run(), run()]);
 
       say(status, 'Saving the draft…');
-      const r = await post('/api/post/save/', { year, week, subject: $('subject').value.trim(), text: $('text').value, own: $('own').checked, images, blobs });
+      const r = await post('/api/post/save/', { year, week, subject: $('subject').value.trim(), plannedAt, text: $('text').value, own: $('own').checked, images, blobs });
       if (!r.ok) throw new Error(`The draft wasn't saved. ${why(r)}`);
       await loadQueue();
       let dots = 0;
@@ -251,7 +255,9 @@
       if (!live) say(status, 'Saved as a draft, but the site is slow to update. Wait a minute, then open the week under "In progress".');
       else {
         say(status, '');
-        openWeek(slug, 'Saved. Check the email below, then schedule it. A test copy comes to your inbox as soon as it’s scheduled.');
+        openWeek(slug, 'Saved. Sending the proof to your inbox…');
+        const t = await post('/api/post/test-email/', { slug });
+        panelSay(t.ok ? `Saved. The proof went to ${t.data.to}. Approve it there, or schedule it here.` : `Saved, but the proof didn't send (${why(t)}). Use "Send me another proof".`);
       }
     } catch (e) {
       say(status, e.message || String(e));
@@ -277,7 +283,7 @@
     $('approve').hidden = e.status !== 'draft';
     $('queuedRow').hidden = e.status !== 'scheduled';
     $('discard').hidden = e.status !== 'draft';
-    if (!$('sendAt').value) $('sendAt').value = nextSaturday();
+    $('sendAt').value = toLocalET(e.plannedAt || e.sendAt) || $('sendAt').value || nextSaturday();
     $('timeRow').hidden = true; $('changeTime').hidden = false;
     hideConfirm();
     labelLater();
@@ -346,12 +352,7 @@
     hideConfirm();
     if (!r.ok) return panelSay(why(r));
     await loadQueue();
-    if (kind === 'later') {
-      // Scheduling sends Shaka a test copy straight away (Shaka, Dec 13)
-      openWeek(slug, `Scheduled for ${whenText(r.data.sendAt)}. Sending a test copy to your inbox…`);
-      const t = await post('/api/post/test-email/', { slug });
-      return panelSay(`Scheduled for ${whenText(r.data.sendAt)}. ${t.ok ? `A test copy went to ${t.data.to}.` : `The test copy didn't send (${why(t)}); use "Send me another test".`} It goes to the list then and shows up on the site after that.`);
-    }
+    if (kind === 'later') return openWeek(slug, `Done. It goes out ${whenText(r.data.sendAt)} and shows up on the site after that.`);
     if (kind === 'cancel') return openWeek(slug, 'Cancelled. It’s a draft again: schedule it, send it now, or go back to the writing to change it and save again.');
     closePanel();
     picked = false; defaultWeek();
@@ -382,6 +383,7 @@
   }
 
   render();
+  $('planAt').value = nextSaturday();
   defaultWeek();
   loadQueue().then(defaultWeek);
   fetch('/api/release/', { cache: 'no-store' }).catch(() => {});   // a scheduled week whose time has passed goes onto the site

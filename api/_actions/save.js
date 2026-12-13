@@ -1,4 +1,4 @@
-// POST /api/post/save/  { year, week, subject, text, own, images: [{ file, w, h, m?, g, g2 }], blobs: { "01.jpg": sha, ... } }
+// POST /api/post/save/  { year, week, subject, plannedAt, text, own, images: [{ file, w, h, m?, g, g2 }], blobs: { "01.jpg": sha, ... } }
 // Saves the week as a DRAFT in issues/<year>-w<NN>/ (one commit). A draft has no page on the site and
 // goes to nobody; its photos are copied into the site so the test email can show them.
 // Saving the same week again replaces the draft. A week that is scheduled or sent can't be replaced here.
@@ -41,7 +41,13 @@ export default async function handler(req, res) {
       return res.status(409).json({ error: before.meta.status ? before.meta.status : 'archive', detail: before.meta.status === 'scheduled' ? 'This week is scheduled. Cancel the send first.' : 'This week has already gone out.' });
     }
     const subject = String(b.subject || '').trim().slice(0, 150);
-    const meta = { year, week, ...(subject ? { subject } : {}), status: 'draft', date: etDate(), rev: Date.now().toString(36), hero: 0, ...(b.own ? { lens: false } : {}), images: clean };
+    // When it should go out (picked in the form). Nothing is scheduled yet: the proof email's Approve button,
+    // or Schedule on the page, does that.
+    const planned = Date.parse(b.plannedAt || '');
+    if (b.plannedAt && (!Number.isFinite(planned) || planned < Date.now() + 2 * 60e3 || planned > Date.now() + 30 * 864e5)) {
+      return res.status(400).json({ error: 'time', detail: 'Pick a send time later than now and within the next 30 days.' });
+    }
+    const meta = { year, week, ...(subject ? { subject } : {}), status: 'draft', ...(b.plannedAt ? { plannedAt: new Date(planned).toISOString() } : {}), date: etDate(), rev: Date.now().toString(36), hero: 0, ...(b.own ? { lens: false } : {}), images: clean };
     const text = String(b.text || '').replace(/\r\n/g, '\n').trim();
     const keep = new Set(Object.keys(blobs).filter((f) => clean.some((im) => [im.file, im.m && im.m.file, im.g.file, im.g2.file].includes(f))));
     const sha = await commit(`Draft: Week ${week}, ${year}`, async () => {

@@ -92,7 +92,7 @@ async function resendApi(req, res, p) {
 async function fn(req, res, file, q) {
   const mod = await import(pathToFileURL(file).href);
   const raw = /octet-stream/.test(req.headers['content-type'] || '');
-  if (!raw && req.method !== 'GET') { const t = (await body(req)).toString(); try { req.body = t ? JSON.parse(t) : {}; } catch { req.body = {}; } }
+  if (!raw && req.method !== 'GET') { const t = (await body(req)).toString(); if (/urlencoded/.test(req.headers['content-type'] || '')) req.body = Object.fromEntries(new URLSearchParams(t)); else { try { req.body = t ? JSON.parse(t) : {}; } catch { req.body = {}; } } }
   req.query = q;
   res.status = (c) => { res.statusCode = c; return res; };
   res.json = (d) => { if (!res.getHeader('Content-Type')) res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(d)); return res; };

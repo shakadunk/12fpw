@@ -73,3 +73,8 @@ input.line { display: block; width: 100%; font-size: 15px; margin-bottom: 28px; 
 .lost p { display: flex; gap: 24px; font-size: 15px; }
 .lost a { color: var(--text); text-underline-offset: 3px; }
 .site-name.back { color: var(--fg); }
+
+/* the send time in the form, and the approve page (opened from the proof email) */
+.time-row.plan { margin-bottom: 28px; }
+.approve-page { padding-top: 12vh; }
+.approve-page form { margin: 22px 0 12px; }

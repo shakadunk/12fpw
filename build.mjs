@@ -335,7 +335,7 @@ d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: lig
       <button type="button" class="big" id="no">NO, GO BACK</button>
     </div>
 
-    <div class="field email-head"><span>The email</span><button type="button" class="text-btn" id="testAgain">Send me another test</button></div>
+    <div class="field email-head"><span>The email</span><button type="button" class="text-btn" id="testAgain">Send me another proof</button></div>
     <iframe id="preview" class="preview" title="Email preview"></iframe>
     <button type="button" class="text-btn danger" id="discard">Delete this draft</button>
   </section>
@@ -347,6 +347,8 @@ d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: lig
     </div>
     <label class="field" for="subject">Subject</label>
     <input id="subject" class="line" type="text" maxlength="150" placeholder="Week 1 2027">
+    <label class="field" for="planAt">Goes out</label>
+    <div class="time-row plan"><input id="planAt" type="datetime-local" step="60"> <span class="hint inline">Eastern time</span></div>
     <label class="field" for="text">Writing</label>
     <textarea id="text" rows="8" placeholder="Paste the week's text. A blank line starts a new paragraph."></textarea>
     <p class="hint below">A link: [the words](https://the-address). Italic opening note: wrap the paragraph in *asterisks*.</p>
@@ -360,7 +362,7 @@ d.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: lig
     <label class="choice"><input type="checkbox" id="own"> My own photos (no image-search links on the site)</label>
     <p class="status" id="status" role="status"></p>
     <button type="button" class="publish" id="publish" disabled>SAVE</button>
-    <p class="hint">Saves the week as a draft. It isn't on the site and goes to nobody until you schedule or send it.</p>
+    <p class="hint">Saves the week as a draft and emails you a proof right away. Approve it from the proof (or here) to schedule it. Until then it goes to nobody.</p>
   </section>
 </main>
 <script type="application/json" id="known">${JSON.stringify(known)}</script>

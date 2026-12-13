@@ -16,7 +16,7 @@ export async function readQueue() {
   try { return t ? JSON.parse(t) : []; } catch { return []; }
 }
 export const queueText = (q) => JSON.stringify(q.sort((a, b) => a.slug.localeCompare(b.slug)), null, 2) + '\n';
-export const queueEntry = (slug, meta) => ({ slug, year: meta.year, week: meta.week, subject: subjectOf(meta), status: meta.status, ...(meta.sendAt ? { sendAt: meta.sendAt } : {}) });
+export const queueEntry = (slug, meta) => ({ slug, year: meta.year, week: meta.week, subject: subjectOf(meta), status: meta.status, ...(meta.sendAt ? { sendAt: meta.sendAt } : {}), ...(meta.plannedAt ? { plannedAt: meta.plannedAt } : {}) });
 
 // → { meta, text } or null
 export async function readIssue(slug) {

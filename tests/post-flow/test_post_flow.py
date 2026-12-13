@@ -3,7 +3,7 @@ Makes 12 test photos (big JPEG, small JPEG, PNG with see-through parts, a GIF, a
 save draft -> test email -> preview -> schedule -> cancel -> send now -> week appears on the site.
   python3 tests/post-flow/test_post_flow.py
 """
-import json, os, subprocess, sys, time, urllib.request, urllib.error
+import json, os, re, subprocess, sys, time, urllib.request, urllib.error, urllib.parse
 from pathlib import Path
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
@@ -65,9 +65,8 @@ try:
         pg.fill('#text', 'Hello again.\n\nThis week: [a link](https://example.com/x?a=1&b=2) and more.')
         check('publish enabled', pg.is_enabled('#publish'))
         pg.click('#publish')
-        pg.wait_for_function("document.getElementById('issueStatus').textContent.startsWith('Saved.')", timeout=120000)
-        check('saving sends no test', get('/__log')['emails'] == [])
-        pg.click('#testAgain'); pg.wait_for_function("document.getElementById('issueStatus').textContent.includes('Test sent')", timeout=30000)
+        pg.wait_for_function("document.getElementById('issueStatus').textContent.includes('The proof went to')", timeout=120000)
+        check('saving sends the proof right away', 'The proof went to' in pg.inner_text('#issueStatus'), pg.inner_text('#issueStatus'))
         log = get('/__log')
         check('one commit: the draft', log['commits'] == ['Draft: Week 1, 2027'], log['commits'])
         meta = json.loads((Path(WORK) / 'issues/2027-w01/issue.json').read_text())
@@ -86,7 +85,12 @@ try:
         check('queue lists the draft', q and q[0]['slug'] == '2027-w01' and q[0]['status'] == 'draft', q)
         e = log['emails'][-1] if log['emails'] else {}
         check('test email went to one fixed address only', isinstance(e.get('to'), list) and len(e['to']) == 1 and e['to'][0].endswith('@gmail.com'), e.get('to'))
-        check('test subject', e.get('subject') == '[Test] Week 1 2027', e.get('subject'))
+        check('proof subject names the send time', e.get('subject', '').startswith('[Proof] Week 1 2027 · goes out Sat') and '11:00' in e.get('subject', ''), e.get('subject'))
+        check('proof header line', 'Scheduled to go out Saturday' in e.get('html', '') and 'Proof · only you get this' in e.get('html', ''))
+        check('proof has the approve button', 'Approve and schedule' in e.get('html', '') and '/api/approve/?t=' in e.get('html', ''))
+        approve1 = re.search(r'href="([^"]*/api/approve/\?t=[^"]+)"', e.get('html', '')).group(1).replace('&amp;', '&')
+        approve1 = BASE + approve1[approve1.index('/api/approve/'):]
+        check('plan saved on the draft', json.loads((Path(WORK) / 'issues/2027-w01/issue.json').read_text()).get('plannedAt', '').endswith('T16:00:00.000Z'))
         check('test has 12 photos with rev', e.get('html', '').count('/2027/week-1/') >= 12 and '?v=' in e.get('html', ''))
         check('test footer address', '70 Forest Street' in e.get('html', ''))
         check('link kept, & decoded', 'href="https://example.com/x?a=1&amp;b=2"' in e.get('html', ''), e.get('html', '')[:0])
@@ -110,8 +114,8 @@ try:
         pg.click('#no'); check('no, go back hides the question', pg.is_hidden('#confirm') and pg.is_visible('#goLater'))
         n_before = len(get('/__log')['emails'])
         pg.click('#goLater'); pg.click('#yes')
-        pg.wait_for_function("document.getElementById('issueStatus').textContent.includes('A test copy went to')", timeout=30000)
-        check('scheduling sends a test copy right away', len(get('/__log')['emails']) == n_before + 1 and get('/__log')['emails'][-1]['subject'].startswith('[Test]'))
+        pg.wait_for_function("document.getElementById('issueStatus').textContent.startsWith('Done.')", timeout=30000)
+        check('scheduling on the page sends no extra email', len(get('/__log')['emails']) == n_before)
         b = get('/__log')['broadcasts'][-1]
         check('broadcast to the list segment', b['segment_id'] == 'seg-test' and b['send'] is True)
         check('scheduled for 16:00 UTC (11 am Eastern)', b.get('scheduled_at', '').endswith('T16:00:00.000Z'), b.get('scheduled_at'))
@@ -131,9 +135,39 @@ try:
         check('back to the writing', pg.is_visible('#compose'))
         pg.fill('#text', 'Changed words.')
         pg.click('#publish')
-        pg.wait_for_function("document.getElementById('issueStatus').textContent.startsWith('Saved.')", timeout=120000)
+        pg.wait_for_function("document.getElementById('issueStatus').textContent.includes('The proof went to')", timeout=120000)
         check('text replaced', 'Changed words.' in (Path(WORK) / 'issues/2027-w01/text.txt').read_text())
         check('still one queue entry', len(json.loads((Path(WORK) / 'issues/queue.json').read_text())) == 1)
+
+        print('approve from the proof email')
+        def http(url, data=None):
+            req = urllib.request.Request(url, data=urllib.parse.urlencode(data).encode() if data else None, headers={'Content-Type': 'application/x-www-form-urlencoded'} if data else {})
+            try:
+                with urllib.request.urlopen(req) as r: return r.status, r.read().decode()
+            except urllib.error.HTTPError as x: return x.code, x.read().decode()
+        code, html = http(approve1)
+        check('an older proof stops working after saving again', code == 409 and 'out of date' in html, code)
+        e2 = get('/__log')['emails'][-1]
+        approve2 = re.search(r'href="([^"]*/api/approve/\?t=[^"]+)"', e2['html']).group(1).replace('&amp;', '&')
+        approve2 = BASE + approve2[approve2.index('/api/approve/'):]
+        nb = len(get('/__log')['broadcasts'])
+        code, html = http(approve2)
+        check('opening the approve link only asks', code == 200 and 'YES, SCHEDULE IT' in html and len(get('/__log')['broadcasts']) == nb, code)
+        check('approve page says who and when', 'only you' in html and 'Saturday' in html)
+        code, html = http(approve2[:-3] + 'xyz')
+        check('a tampered link is refused', code == 400, code)
+        t = urllib.parse.parse_qs(urllib.parse.urlparse(approve2).query)['t'][0]
+        code, html = http(BASE + '/api/approve/', {'t': t})
+        b = get('/__log')['broadcasts'][-1]
+        check('YES schedules it', code == 200 and 'Scheduled' in html and len(get('/__log')['broadcasts']) == nb + 1, code)
+        check('scheduled for the picked time', b.get('scheduled_at', '').endswith('T16:00:00.000Z'), b.get('scheduled_at'))
+        check('issue scheduled from email', json.loads((Path(WORK) / 'issues/2027-w01/issue.json').read_text())['status'] == 'scheduled')
+        code, html = http(BASE + '/api/approve/', {'t': t})
+        check('approving twice does nothing more', 'already scheduled' in html and len(get('/__log')['broadcasts']) == nb + 1)
+        pg.reload(); pg.wait_for_timeout(1200)
+        pg.click('#queue .q-open')
+        pg.click('#unschedule'); pg.click('#yes')
+        pg.wait_for_function("document.getElementById('issueStatus').textContent.startsWith('Cancelled')", timeout=30000)
 
         print('send now')
         pg.click('#goNow'); check('asks before sending now', 'right now' in pg.inner_text('#confirmText'))
@@ -162,9 +196,9 @@ try:
         pg.set_input_files('#pick', files)
         pg.fill('#text', 'Week two.')
         pg.click('#publish')
-        pg.wait_for_function("document.getElementById('issueStatus').textContent.startsWith('Saved.')", timeout=120000)
+        pg.wait_for_function("document.getElementById('issueStatus').textContent.includes('The proof went to')", timeout=120000)
         pg.click('#goLater'); pg.click('#yes')
-        pg.wait_for_function("document.getElementById('issueStatus').textContent.includes('A test copy went to')", timeout=30000)
+        pg.wait_for_function("document.getElementById('issueStatus').textContent.startsWith('Done.')", timeout=30000)
         get('/__built')
         check('scheduled week not on the site yet', not (Path(WORK) / 'dist/2027/week-2/index.html').exists())
         # pretend the time has come
