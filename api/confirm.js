@@ -14,5 +14,11 @@ export default async function handler(req, res) {
     console.error('confirm: contact failed', r.status, r.data && r.data.message);
     return back('error');
   }
+  // The newsletter goes to the "Subscribers" segment (RESEND_SUBSCRIBERS_ID), so every new reader joins it
+  const seg = process.env.RESEND_SUBSCRIBERS_ID;
+  if (seg) {
+    const s = await resend(`/contacts/${encodeURIComponent(t.email)}/segments/${seg}`, 'POST');
+    if (!s.ok) console.error('confirm: add to Subscribers failed', s.status, s.data && s.data.message);
+  }
   return back('1');
 }
