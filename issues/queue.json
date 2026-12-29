@@ -5,5 +5,13 @@
     "week": 1,
     "subject": "Week 1 2027",
     "status": "draft"
+  },
+  {
+    "slug": "2027-w02",
+    "year": 2027,
+    "week": 2,
+    "subject": "Week 2 Tester",
+    "status": "draft",
+    "plannedAt": "2026-12-29T00:40:00.000Z"
   }
 ]
