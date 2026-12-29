@@ -11,7 +11,8 @@
     "year": 2027,
     "week": 2,
     "subject": "Week 2 Tester",
-    "status": "draft",
+    "status": "scheduled",
+    "sendAt": "2026-12-29T00:40:00.000Z",
     "plannedAt": "2026-12-29T00:40:00.000Z"
   }
 ]

@@ -2,7 +2,7 @@
   "year": 2027,
   "week": 2,
   "subject": "Week 2 Tester",
-  "status": "draft",
+  "status": "scheduled",
   "plannedAt": "2026-12-29T00:40:00.000Z",
   "date": "2026-12-28",
   "rev": "my7yuy49",
@@ -288,5 +288,7 @@
       },
       "alt": ""
     }
-  ]
+  ],
+  "sendAt": "2026-12-29T00:40:00.000Z",
+  "broadcast": "1f81a030-92e2-4a07-bf0a-fbe8dfdfa935"
 }
