@@ -1,8 +1,8 @@
 {
   "year": 2027,
   "week": 1,
-  "status": "draft",
-  "date": "2026-12-13",
+  "status": "scheduled",
+  "date": "2026-12-28",
   "rev": "mxlfap05",
   "hero": 0,
   "images": [
@@ -290,5 +290,7 @@
       },
       "alt": ""
     }
-  ]
+  ],
+  "sendAt": "2026-12-29T00:25:00.000Z",
+  "broadcast": "a37842b6-4142-4546-9b44-6c0ed4aaa98b"
 }
