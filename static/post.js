@@ -338,7 +338,8 @@
   });
   $('goNow').addEventListener('click', () => ask('now', `Send ${current.subject || 'this week'} to ${audience} right now? This can’t be undone.`, 'YES, SEND IT NOW'));
   $('unschedule').addEventListener('click', () => ask('cancel', 'Cancel this send? It goes back to being a draft and nobody gets it.', 'YES, CANCEL THE SEND'));
-  $('discard').addEventListener('click', () => ask('discard', 'Delete this draft and its photos? Nothing has been sent.', 'YES, DELETE IT'));
+  const askDelete = () => ask('discard', `Delete the draft “${current.subject || 'this week'}” and its photos? Nothing has been sent. This can’t be undone here.`, 'YES, DELETE IT');
+  $('discard').addEventListener('click', askDelete);
 
   $('yes').addEventListener('click', async () => {
     if (!current || !pending) return;
@@ -376,6 +377,12 @@
         Object.assign(document.createElement('span'), { className: 'q-state', textContent: e.status === 'scheduled' ? `Scheduled · ${whenText(e.sendAt)}` : 'Draft' }));
       b.addEventListener('click', () => openWeek(e.slug));
       li.append(b);
+      if (e.status === 'draft') {   // a scheduled week has to be cancelled first
+        const d = Object.assign(document.createElement('button'), { type: 'button', className: 'text-btn q-delete', textContent: 'Delete' });
+        d.setAttribute('aria-label', `Delete the draft ${e.subject || `Week ${e.week} ${e.year}`}`);
+        d.addEventListener('click', () => { openWeek(e.slug); if (current && current.slug === e.slug) askDelete(); });
+        li.append(d);
+      }
       ul.append(li);
     }
     $('queueBox').hidden = !queue.length || !$('issue').hidden;

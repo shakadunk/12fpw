@@ -40,8 +40,9 @@ input.line { display: block; width: 100%; font-size: 15px; margin-bottom: 28px; 
 /* weeks in progress */
 .queue { margin-bottom: 40px; }
 .queue ul { list-style: none; border-top: .5px solid var(--line); }
-.queue li { border-bottom: .5px solid var(--line); }
-.q-open { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 12px 0; font: inherit; font-size: 14px; color: var(--fg); background: none; border: 0; text-align: left; cursor: pointer; }
+.queue li { display: flex; align-items: center; gap: 18px; border-bottom: .5px solid var(--line); }
+.q-delete { padding: 12px 0; font-size: 12px; }
+.q-open { display: flex; justify-content: space-between; gap: 16px; flex: 1; min-width: 0; padding: 12px 0; font: inherit; font-size: 14px; color: var(--fg); background: none; border: 0; text-align: left; cursor: pointer; }
 .q-state { font-size: 12px; letter-spacing: .04em; color: var(--mute); white-space: nowrap; }
 
 /* the open week: send choices first (big, easy to tap), then the email preview */

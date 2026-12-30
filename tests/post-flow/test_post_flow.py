@@ -43,7 +43,9 @@ def photos(d):
 
 srv = subprocess.Popen(['node', '--preserve-symlinks', str(ROOT / 'tests/post-flow/server.mjs'), WORK, str(PORT)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 try:
-    time.sleep(1.5); get('/__built')
+    for _ in range(60):   # wait for the stand-in to be listening
+        try: get('/__built'); break
+        except urllib.error.URLError: time.sleep(.5)
     files = photos(Path('/tmp/postflow-photos'))
     with sync_playwright() as pw:
         br = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
@@ -233,6 +235,23 @@ try:
         get('/__built')
         check('released week is on the site', (Path(WORK) / 'dist/2027/week-2/index.html').exists())
         check('queue empty after release', json.loads((Path(WORK) / 'issues/queue.json').read_text()) == [])
+        print('delete a draft from the list')
+        pg.set_viewport_size({'width': 393, 'height': 852})
+        pg.reload(); pg.wait_for_timeout(1200)
+        pg.set_input_files('#pick', files); pg.fill('#text', 'Throw away.')
+        pg.wait_for_function("!document.getElementById('publish').disabled"); pg.click('#publish')
+        pg.wait_for_function("document.getElementById('issueStatus').textContent.includes('The proof went to')", timeout=120000)
+        pg.click('#closeIssue'); pg.wait_for_timeout(300)
+        d3 = Path(WORK) / 'issues/2027-w03/issue.json'
+        pg.screenshot(path='/tmp/list.png')
+        pg.click('.q-delete')
+        check('delete asks first', pg.is_visible('#confirm') and 'Delete the draft' in pg.inner_text('#confirmText') and d3.exists())
+        pg.wait_for_timeout(700); pg.screenshot(path='/tmp/delete.png')
+        pg.click('#no'); check('no keeps it', d3.exists())
+        pg.click('#closeIssue'); pg.click('.q-delete'); pg.click('#yes')
+        pg.wait_for_function("document.getElementById('status').textContent === 'Draft deleted.'", timeout=30000)
+        check('draft, photos and queue entry gone', not list((Path(WORK) / 'issues/2027-w03').glob('*')) and json.loads((Path(WORK) / 'issues/queue.json').read_text()) == [])
+        check('a sent week cannot be deleted', pg.evaluate("fetch('/api/post/discard/', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({slug:'2027-w01'})}).then(r => r.status)") == 409)
         check('no page errors', not errors, errors)
         br.close()
 finally:
