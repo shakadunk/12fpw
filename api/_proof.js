@@ -1,7 +1,7 @@
 // The proof: the week's email as subscribers will get it, sent to Shaka only when he saves, with a header that
 // says when it is set to go out and an APPROVE AND SCHEDULE button. The button is a signed link to
-// /api/approve/, which shows a confirm page first (mail apps open links on their own to scan them; opening
-// the link never schedules anything). The link is tied to one saved version of the week: saving again
+// /api/approve/: one tap schedules the week and shows a Cancel button (how it stays safe from mail scanners
+// is explained there). The link is tied to one saved version of the week: saving again
 // makes a new proof and the old button stops working. It also stops at the planned send time.
 // Built so a guest poster's week can later send its proof to Shaka the same way.
 import crypto from 'node:crypto';

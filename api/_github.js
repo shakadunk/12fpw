@@ -30,10 +30,10 @@ export async function gh(path, method = 'GET', body) {
   return data;
 }
 
-// A file's text on the branch, or null if it isn't there.
-export async function readText(path) {
+// A file's text on the branch (or at one exact commit: ref), or null if it isn't there.
+export async function readText(path, ref = BRANCH) {
   try {
-    const d = await gh(`/repos/${REPO}/contents/${path}?ref=${encodeURIComponent(BRANCH)}`);
+    const d = await gh(`/repos/${REPO}/contents/${path}?ref=${encodeURIComponent(ref)}`);
     return Buffer.from(d.content || '', 'base64').toString('utf8');
   } catch (e) { if (e.status === 404) return null; throw e; }
 }
@@ -53,13 +53,14 @@ export async function putBlob(buf) {
 }
 
 // One commit on the branch. changes: [{ path, text } | { path, sha } | { path, remove: true }].
-// build(current) may be given instead, to work out the changes from the latest state (it is called again if
-// someone else committed in between). Returns the new commit's sha.
+// build(head) may be given instead, to work out the changes from the latest state (it is called again if
+// someone else committed in between). Reading at `head` makes check-and-change safe: the commit only lands if
+// nothing has changed since what build read. If build throws, nothing is committed. Returns the new commit's sha.
 export async function commit(message, changesOrBuild) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const ref = await gh(`/repos/${REPO}/git/ref/heads/${encodeURIComponent(BRANCH)}`);
     const head = ref.object.sha;
-    const changes = typeof changesOrBuild === 'function' ? await changesOrBuild() : changesOrBuild;
+    const changes = typeof changesOrBuild === 'function' ? await changesOrBuild(head) : changesOrBuild;
     if (!changes || !changes.length) return head;
     const base = await gh(`/repos/${REPO}/git/commits/${head}`);
     const tree = await gh(`/repos/${REPO}/git/trees`, 'POST', {

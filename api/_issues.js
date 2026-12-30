@@ -11,19 +11,19 @@ export const slugOf = (year, week) => `${year}-w${String(week).padStart(2, '0')}
 export const validSlug = (s) => typeof s === 'string' && /^\d{4}-w\d{2}$/.test(s);
 export const subjectOf = (meta) => (meta.subject && String(meta.subject).trim()) || `Week ${meta.week} ${meta.year}`;
 
-export async function readQueue() {
-  const t = await readText(QUEUE);
+export async function readQueue(ref) {
+  const t = await readText(QUEUE, ref);
   try { return t ? JSON.parse(t) : []; } catch { return []; }
 }
 export const queueText = (q) => JSON.stringify(q.sort((a, b) => a.slug.localeCompare(b.slug)), null, 2) + '\n';
 export const queueEntry = (slug, meta) => ({ slug, year: meta.year, week: meta.week, subject: subjectOf(meta), status: meta.status, ...(meta.sendAt ? { sendAt: meta.sendAt } : {}), ...(meta.plannedAt ? { plannedAt: meta.plannedAt } : {}) });
 
 // → { meta, text } or null
-export async function readIssue(slug) {
-  const raw = await readText(`issues/${slug}/issue.json`);
+export async function readIssue(slug, ref) {
+  const raw = await readText(`issues/${slug}/issue.json`, ref);
   if (!raw) return null;
   const meta = JSON.parse(raw);
-  const text = (await readText(`issues/${slug}/text.txt`)) || '';
+  const text = (await readText(`issues/${slug}/text.txt`, ref)) || '';
   return { meta, text: text.trim() };
 }
 

@@ -4,6 +4,7 @@ save draft -> test email -> preview -> schedule -> cancel -> send now -> week ap
   python3 tests/post-flow/test_post_flow.py
 """
 import json, os, re, subprocess, sys, time, urllib.request, urllib.error, urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
@@ -152,18 +153,39 @@ try:
         approve2 = BASE + approve2[approve2.index('/api/approve/'):]
         nb = len(get('/__log')['broadcasts'])
         code, html = http(approve2)
-        check('opening the approve link only asks', code == 200 and 'YES, SCHEDULE IT' in html and len(get('/__log')['broadcasts']) == nb, code)
-        check('approve page says who and when', 'only you' in html and 'Saturday' in html)
+        n = lambda: len(get('/__log')['broadcasts'])
+        state = lambda: json.loads((Path(WORK) / 'issues/2027-w01/issue.json').read_text())
+        check('fetching the link (a mail scanner) schedules nothing', code == 200 and n() == nb and state()['status'] == 'draft', code)
+        check('without scripts there is a button, with who and when', 'Yes, schedule it' in html and 'only you' in html and 'Saturday' in html)
         code, html = http(approve2[:-3] + 'xyz')
         check('a tampered link is refused', code == 400, code)
         t = urllib.parse.parse_qs(urllib.parse.urlparse(approve2).query)['t'][0]
-        code, html = http(BASE + '/api/approve/', {'t': t})
+        P = BASE + '/api/approve/'
+        ph = br.new_page(viewport={'width': 393, 'height': 852}); ph.on('pageerror', lambda e: errors.append(str(e)))
+        ph.goto(approve2); ph.wait_for_selector('h2:text-is("Scheduled")', timeout=30000)
+        ph.screenshot(path='/tmp/approve-scheduled.png')
         b = get('/__log')['broadcasts'][-1]
-        check('YES schedules it', code == 200 and 'Scheduled' in html and len(get('/__log')['broadcasts']) == nb + 1, code)
+        check('one tap schedules it', n() == nb + 1 and state()['status'] == 'scheduled')
         check('scheduled for the picked time', b.get('scheduled_at', '').endswith('T16:00:00.000Z'), b.get('scheduled_at'))
-        check('issue scheduled from email', json.loads((Path(WORK) / 'issues/2027-w01/issue.json').read_text())['status'] == 'scheduled')
-        code, html = http(BASE + '/api/approve/', {'t': t})
-        check('approving twice does nothing more', 'already scheduled' in html and len(get('/__log')['broadcasts']) == nb + 1)
+        check('page says who and when', 'Saturday' in ph.inner_text('main') and 'only you' in ph.inner_text('main'))
+        ph.goto(approve2); ph.wait_for_timeout(1500)
+        check('opening it again does nothing more', n() == nb + 1 and ph.locator('h2:text-is("Scheduled")').count() == 1)
+        ph.click('button.big'); ph.wait_for_selector('h2:text-is("Cancelled")', timeout=30000)
+        ph.screenshot(path='/tmp/approve-cancelled.png')
+        check('Cancel on that page calls it off', state()['status'] == 'draft' and b['id'] in get('/__log')['deleted'])
+        ph.goto(approve2); ph.wait_for_timeout(2500)
+        check('after a cancel, opening the link asks first', n() == nb + 1 and state()['status'] == 'draft' and 'Schedule it again' in ph.content())
+        code, html = http(P, {'t': t, 'do': 'auto'})
+        check('an old tab cannot put it back by itself', n() == nb + 1 and state()['status'] == 'draft')
+        ph.close()
+        (Path(WORK) / 'FAIL_SEND').write_text('')
+        code, html = http(P, {'t': t, 'do': 'schedule'})
+        (Path(WORK) / 'FAIL_SEND').unlink()
+        check('if the send fails, it is a draft again', code == 502 and state()['status'] == 'draft' and n() == nb + 1, code)
+        with ThreadPoolExecutor(6) as ex: rs = list(ex.map(lambda _: http(P, {'t': t, 'do': 'schedule'}), range(6)))
+        check('six taps at once send one email', n() == nb + 2, n() - nb)
+        check('every one of them says Scheduled', all(c == 200 and '>Scheduled<' in h for c, h in rs), [c for c, _ in rs])
+        check('the recorded send is the real one', state()['broadcast'] == get('/__log')['broadcasts'][-1]['id'])
         pg.reload(); pg.wait_for_timeout(1200)
         pg.click('#queue .q-open')
         pg.click('#unschedule'); pg.click('#yes')

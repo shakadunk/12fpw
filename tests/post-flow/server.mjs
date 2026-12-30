@@ -38,6 +38,7 @@ process.env.POST_PASSWORD = 'pw'; process.env.RESEND_SEGMENT_ID = 'seg-test';
 process.env.VERCEL_ENV = 'preview'; process.env.VERCEL_GIT_COMMIT_REF = 'test'; process.env.CRON_SECRET = 'cron';
 
 const log = { emails: [], broadcasts: [], deleted: [], commits: [] };
+const drafts = new Map();   // broadcasts made but not sent: they reach nobody
 const blobs = new Map(), trees = new Map(), commits = new Map();
 const sha = () => crypto.randomBytes(20).toString('hex');
 const body = (req) => new Promise((ok) => { const p = []; req.on('data', (c) => p.push(c)); req.on('end', () => ok(Buffer.concat(p))); });
@@ -82,9 +83,15 @@ async function github(req, res, p, q) {
 async function resendApi(req, res, p) {
   const b = req.method === 'GET' || req.method === 'DELETE' ? null : JSON.parse((await body(req)).toString() || 'null');
   if (p === '/emails' && req.method === 'POST') { log.emails.push(b); return json(res, 200, { id: 'em-' + log.emails.length }); }
-  if (p === '/broadcasts' && req.method === 'POST') { const id = 'br-' + (log.broadcasts.length + 1); log.broadcasts.push({ id, ...b }); return json(res, 200, { id }); }
+  if (p === '/broadcasts' && req.method === 'POST') { const id = 'br-' + sha().slice(0, 8); drafts.set(id, { id, ...b }); if (b.send) log.broadcasts.push(drafts.get(id)); return json(res, 200, { id }); }
+  const s = p.match(/^\/broadcasts\/([^/]+)\/send$/);
+  if (s && req.method === 'POST') {
+    if (fs.existsSync(path.join(work, 'FAIL_SEND'))) return json(res, 500, { message: 'stand-in: send failed' });
+    if (!drafts.has(s[1])) return json(res, 404, { message: 'no such broadcast' });
+    log.broadcasts.push({ ...drafts.get(s[1]), send: true, ...b }); drafts.delete(s[1]); return json(res, 200, { id: s[1] });
+  }
   const d = p.match(/^\/broadcasts\/([^/]+)$/);
-  if (d && req.method === 'DELETE') { log.deleted.push(d[1]); return json(res, 200, { id: d[1], deleted: true }); }
+  if (d && req.method === 'DELETE') { if (!drafts.delete(d[1])) log.deleted.push(d[1]); return json(res, 200, { id: d[1], deleted: true }); }
   json(res, 404, { message: 'no such route' });
 }
 
