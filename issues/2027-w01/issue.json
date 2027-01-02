@@ -2,7 +2,7 @@
   "year": 2027,
   "week": 1,
   "subject": "Week 1",
-  "status": "draft",
+  "status": "scheduled",
   "plannedAt": "2027-01-02T16:00:00.000Z",
   "date": "2027-01-02",
   "rev": "mye03oel",
@@ -268,5 +268,7 @@
       },
       "alt": ""
     }
-  ]
+  ],
+  "sendAt": "2027-01-02T16:00:00.000Z",
+  "broadcast": "2d974d26-ef76-4ff8-ba40-a505ecca69bd"
 }
